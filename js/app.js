@@ -1,0 +1,1842 @@
+/* ============================================================
+   LayoutBuddy — minimal 2D layout editor
+   Vanilla JS · no build · no dependencies
+   ============================================================ */
+'use strict';
+
+/* ---------- constants ---------- */
+const SNAP = 20;      // 0.5 m snap grid (40 units = 1 m)
+const MINOR = 20;     // minor grid line step
+const MAJOR = 80;     // major grid line step
+const MIN_SIZE = 8;   // 0.2 m minimum object size
+
+/* ---------- tiny helpers ----------
+   NOTE: `f` and `esc` are defined in assets.js (shared global scope) —
+   do NOT redeclare them here, it would throw a SyntaxError. */
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const snapv = (v) => Math.round(v / SNAP) * SNAP;
+
+/* ---------- state ---------- */
+let uid = 1;
+const newId = () => 'o' + (uid++);
+
+const state = {
+  page: { w: 480, h: 320, bg: '#ffffff' },
+  objects: [],
+  sel: new Set(),
+  tool: 'select',
+  zoom: 1,
+  pan: { x: 0, y: 0 },
+  grid: true,
+  snap: true,
+  unit: 'm',               // display unit: m | ft | in | mm (internal stays px @40/m)
+  marquee: null,
+  gesture: null,
+  guides: [],              // smart alignment guides shown while dragging
+  pinch: null,             // two-finger touch zoom session
+  space: false,
+  addSeq: 0,
+};
+
+let undoStack = [];
+let redoStack = [];
+let editing = null;          // inline text edit session
+let propsBefore = null;      // snapshot before property editing
+
+/* ---------- DOM ---------- */
+const svg = $('#canvas');
+const stage = $('#stage');
+const worldG = $('#world');
+const gridLayer = $('#gridLayer');
+const objLayer = $('#objLayer');
+const uiLayer = $('#uiLayer');
+const propsEl = $('#props');
+const badge = $('#badge');
+const toastEl = $('#toast');
+const inlineEdit = $('#inlineEdit');
+const fileInput = $('#fileInput');
+
+const byId = (id) => state.objects.find((o) => o.id === id);
+
+/* ============================================================
+   History
+   ============================================================ */
+const snap = () => JSON.stringify({ page: state.page, objects: state.objects });
+
+function pushUndo(before) {
+  if (before == null || before === snap()) return;
+  undoStack.push(before);
+  if (undoStack.length > 120) undoStack.shift();
+  redoStack = [];
+}
+function restore(s) {
+  const d = JSON.parse(s);
+  state.page = d.page;
+  state.objects = d.objects;
+  state.sel = new Set([...state.sel].filter((id) => state.objects.some((o) => o.id === id)));
+  bumpUid();
+  renderAll();
+}
+function undo() {
+  if (!undoStack.length) return toast('Nothing to undo');
+  redoStack.push(snap());
+  restore(undoStack.pop());
+  toast('Undid ✓');
+}
+function redo() {
+  if (!redoStack.length) return toast('Nothing to redo');
+  undoStack.push(snap());
+  restore(redoStack.pop());
+  toast('Redid ✓');
+}
+function bumpUid() {
+  state.objects.forEach((o) => {
+    const m = /^o(\d+)$/.exec(o.id || '');
+    if (m) uid = Math.max(uid, +m[1] + 1);
+  });
+}
+
+/* ============================================================
+   Geometry
+   ============================================================ */
+function objBox(o) {
+  if (o.type === 'line') {
+    const x = Math.min(o.x, o.x + o.w);
+    const y = Math.min(o.y, o.y + o.h);
+    return { x, y, w: Math.abs(o.w), h: Math.abs(o.h) };
+  }
+  return { x: o.x, y: o.y, w: o.w, h: o.h };
+}
+function rotCorners(o) {
+  const b = objBox(o);
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const r = (o.rot || 0) * Math.PI / 180;
+  const cos = Math.cos(r), sin = Math.sin(r);
+  return [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]
+    .map(([px, py]) => {
+      const dx = px - cx, dy = py - cy;
+      return [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos];
+    });
+}
+function aabb(o) {
+  const c = rotCorners(o);
+  const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+function selAABB() {
+  const list = [...state.sel].map(byId).filter(Boolean);
+  if (!list.length) return null;
+  const bs = list.map(aabb);
+  const x = Math.min(...bs.map((b) => b.x));
+  const y = Math.min(...bs.map((b) => b.y));
+  return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y };
+}
+function screenToWorld(sx, sy) {
+  const r = stage.getBoundingClientRect();
+  return [(sx - r.left - state.pan.x) / state.zoom, (sy - r.top - state.pan.y) / state.zoom];
+}
+function worldToScreen(wx, wy) {
+  return [wx * state.zoom + state.pan.x, wy * state.zoom + state.pan.y];
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+function objMarkup(o) {
+  let inner = '';
+  let hit = '';
+
+  if (o.type === 'asset') {
+    const a = ASSET_MAP[o.assetId];
+    inner = a ? a.draw(o.w, o.h, o.label || '') : '';
+    hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
+    return `<g data-id="${o.id}" transform="translate(${f(o.x)} ${f(o.y)})${o.rot ? ` rotate(${f(o.rot)} ${f(o.w / 2)} ${f(o.h / 2)})` : ''}">${hit}${inner}</g>`;
+  }
+  if (o.type === 'rect') {
+    inner = R(0, 0, o.w, o.h, { f: o.fill, s: o.stroke, sw: o.sw, rx: o.rx || 0 });
+    hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
+  } else if (o.type === 'ellipse') {
+    inner = E(o.w / 2, o.h / 2, o.w / 2, o.h / 2, { f: o.fill, s: o.stroke, sw: o.sw });
+    hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
+  } else if (o.type === 'line') {
+    inner = L(0, 0, o.w, o.h, { s: o.stroke, sw: o.sw, cap: o.cap });
+    if (o.arrow) {
+      /* arrowhead at the (w,h) end, sized off the line width */
+      const ang = Math.atan2(o.h, o.w);
+      const hl = Math.min(16, Math.hypot(o.w, o.h) * 0.4) + o.sw;
+      const wing = hl * 0.45;
+      const bx = o.w - Math.cos(ang) * hl, by = o.h - Math.sin(ang) * hl;
+      const p1x = bx - Math.sin(ang) * wing, p1y = by + Math.cos(ang) * wing;
+      const p2x = bx + Math.sin(ang) * wing, p2y = by - Math.cos(ang) * wing;
+      inner += `<path d="M${f(o.w)},${f(o.h)} L${f(p1x)},${f(p1y)} L${f(p2x)},${f(p2y)} Z" fill="${o.stroke}" stroke="${o.stroke}" stroke-width="0.8" stroke-linejoin="round"/>`;
+    }
+  } else if (o.type === 'text') {
+    inner = `<text x="0" y="${f(o.fontSize)}" fill="${o.fill}" font-size="${f(o.fontSize)}" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-weight="${o.weight || 400}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}>${esc(o.text)}</text>`;
+    hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
+  }
+  /* rotation centre is LOCAL (after translate), i.e. the box middle */
+  const rot = o.rot ? ` rotate(${f(o.rot)} ${f(o.w / 2)} ${f(o.h / 2)})` : '';
+  return `<g data-id="${o.id}" transform="translate(${f(o.x)} ${f(o.y)})${rot}">${hit}${inner}</g>`;
+}
+
+function gridMarkup() {
+  if (!state.grid) return '';
+  const { w, h } = state.page;
+  const z = state.zoom;
+  const sw = 1 / z;
+  const minorPx = MINOR * z;          // on-screen spacing of the 0.5 m lines
+  const fine = MINOR / 2;             // 0.25 m sub-lines for deep zoom
+  let s = '';
+  const vline = (x, color, w2) => { s += `<line x1="${f(x)}" y1="0" x2="${f(x)}" y2="${f(h)}" stroke="${color}" stroke-width="${f(w2 || sw)}"/>`; };
+  const hline = (y, color, w2) => { s += `<line x1="0" y1="${f(y)}" x2="${f(w)}" y2="${f(y)}" stroke="${color}" stroke-width="${f(w2 || sw)}"/>`; };
+
+  /* adaptive tiers: draw each level only when its screen spacing is readable */
+  if (fine * z >= 8 && minorPx > 60) {           // very zoomed in → 0.25 m lines
+    for (let x = 0; x <= w + 0.01; x += fine) { if (Math.abs(x % MINOR) < 0.01) continue; vline(x, '#f1f5fb'); }
+    for (let y = 0; y <= h + 0.01; y += fine) { if (Math.abs(y % MINOR) < 0.01) continue; hline(y, '#f1f5fb'); }
+  }
+  if (minorPx >= 7) {                             // 0.5 m minor grid
+    for (let x = 0; x <= w + 0.01; x += MINOR) { if (Math.abs(x % MAJOR) < 0.01) continue; vline(x, '#e3e9f2'); }
+    for (let y = 0; y <= h + 0.01; y += MINOR) { if (Math.abs(y % MAJOR) < 0.01) continue; hline(y, '#e3e9f2'); }
+  }
+  for (let x = 0; x <= w + 0.01; x += MAJOR) vline(x, '#c9d3e2');   // 2 m major grid
+  for (let y = 0; y <= h + 0.01; y += MAJOR) hline(y, '#c9d3e2');
+  vline(w / 2, '#c7d2fe', 1.3 / z);               // page centre cross
+  hline(h / 2, '#c7d2fe', 1.3 / z);
+  return s;
+}
+
+/* ---------- smart alignment guides (move gesture) ---------- */
+const GUIDE_TOL = 6;   // screen px — world tolerance = GUIDE_TOL / zoom
+
+function guideCandidates(exclude) {
+  const xs = [], ys = [];
+  const P = state.page;
+  const addX = (v, a, b) => xs.push({ v, a, b });
+  const addY = (v, a, b) => ys.push({ v, a, b });
+  addX(0, 0, P.h); addX(P.w / 2, 0, P.h); addX(P.w, 0, P.h);
+  addY(0, 0, P.w); addY(P.h / 2, 0, P.w); addY(P.h, 0, P.w);
+  for (const o of state.objects) {
+    if (exclude && exclude.has(o.id)) continue;
+    const b = aabb(o);
+    addX(b.x, b.y, b.y + b.h); addX(b.x + b.w / 2, b.y, b.y + b.h); addX(b.x + b.w, b.y, b.y + b.h);
+    addY(b.y, b.x, b.x + b.w); addY(b.y + b.h / 2, b.x, b.x + b.w); addY(b.y + b.h, b.x, b.x + b.w);
+  }
+  return { xs, ys };
+}
+
+/* nearest (key → candidate) pair within tol; returns null when nothing aligns */
+function bestSnap(keys, cands, tol) {
+  let best = null;
+  for (const k of keys) {
+    for (const c of cands) {
+      const d = c.v - k;
+      if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, c };
+    }
+  }
+  return best;
+}
+
+function uiMarkup() {
+  const z = state.zoom;
+  let s = '';
+
+  if (state.marquee) {
+    const m = state.marquee;
+    s += `<rect x="${f(m.x)}" y="${f(m.y)}" width="${f(m.w)}" height="${f(m.h)}" fill="rgba(79,70,229,.08)" stroke="#4f46e5" stroke-width="${f(1.4 / z)}" stroke-dasharray="${f(5 / z)} ${f(4 / z)}"/>`;
+  }
+
+  /* smart alignment guides — pink lines (draw before the selection early-return:
+     drawing a new shape has no selection but still shows guides) */
+  const gw = 1.4 / z;
+  for (const gd of state.guides) {
+    const a = gd.a - 6 / z, b = gd.b + 6 / z;
+    if (gd.axis === 'v') s += `<line x1="${f(gd.v)}" y1="${f(a)}" x2="${f(gd.v)}" y2="${f(b)}" stroke="#f43f5e" stroke-width="${f(gw)}" stroke-linecap="round"/>`;
+    else s += `<line x1="${f(a)}" y1="${f(gd.v)}" x2="${f(b)}" y2="${f(gd.v)}" stroke="#f43f5e" stroke-width="${f(gw)}" stroke-linecap="round"/>`;
+  }
+
+  const ids = [...state.sel];
+  if (!ids.length) return s;
+
+  const hs = 9 / z;          // handle size (screen-constant)
+  const rw = 1.5 / z;        // selection stroke
+
+  if (ids.length === 1) {
+    const o = byId(ids[0]);
+    if (!o) return s;
+    const b = objBox(o);
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const gRot = o.rot ? ` rotate(${f(o.rot)} ${f(cx)} ${f(cy)})` : '';
+    s += `<g transform="${gRot}">`;
+    s += `<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="none" stroke="#4f46e5" stroke-width="${f(rw)}" stroke-dasharray="${f(6 / z)} ${f(4 / z)}"/>`;
+
+    if (o.type === 'line') {
+      if (!o.rot) {
+        s += `<circle data-handle="p1" cx="${f(o.x)}" cy="${f(o.y)}" r="${f(hs * 0.7)}" fill="#fff" stroke="#4f46e5" stroke-width="${f(rw)}"/>`;
+        s += `<circle data-handle="p2" cx="${f(o.x + o.w)}" cy="${f(o.y + o.h)}" r="${f(hs * 0.7)}" fill="#fff" stroke="#4f46e5" stroke-width="${f(rw)}"/>`;
+      }
+    } else if (o.type !== 'text') {
+      const pts = {
+        nw: [b.x, b.y], n: [b.x + b.w / 2, b.y], ne: [b.x + b.w, b.y],
+        e: [b.x + b.w, b.y + b.h / 2], se: [b.x + b.w, b.y + b.h],
+        s: [b.x + b.w / 2, b.y + b.h], sw: [b.x, b.y + b.h], w: [b.x, b.y + b.h / 2],
+      };
+      for (const k in pts) {
+        const [px, py] = pts[k];
+        s += `<rect data-handle="${k}" x="${f(px - hs / 2)}" y="${f(py - hs / 2)}" width="${f(hs)}" height="${f(hs)}" rx="${f(hs * 0.22)}" fill="#fff" stroke="#4f46e5" stroke-width="${f(rw)}"/>`;
+      }
+    }
+    // rotate handle
+    s += `<line x1="${f(cx)}" y1="${f(b.y)}" x2="${f(cx)}" y2="${f(b.y - 16 / z)}" stroke="#4f46e5" stroke-width="${f(rw)}"/>`;
+    s += `<circle data-handle="rotate" cx="${f(cx)}" cy="${f(b.y - 20 / z)}" r="${f(6.5 / z)}" fill="#f59e0b" stroke="#fff" stroke-width="${f(rw)}"/>`;
+    s += `</g>`;
+
+    // dimension label (unrotated, screen-sized, unit-aware)
+    const szt = `${pxToUnitStr(b.w)} × ${pxToUnitStr(b.h)} ${unitLabel()}`;
+    const tw = Math.max(92, szt.length * 6.4 + 16);
+    s += `<g transform="translate(${f(b.x + b.w)} ${f(b.y + b.h)})"><rect x="${f(6 / z)}" y="${f(4 / z)}" width="${f(tw / z)}" height="${f(18 / z)}" rx="${f(4 / z)}" fill="#0f172a" opacity=".85"/><text x="${f((6 + tw / 2) / z)}" y="${f(17 / z)}" fill="#fff" font-size="${f(11 / z)}" text-anchor="middle" font-family="system-ui, sans-serif">${szt}</text></g>`;
+  } else {
+    const u = selAABB();
+    if (!u) return s;
+    s += `<rect x="${f(u.x)}" y="${f(u.y)}" width="${f(u.w)}" height="${f(u.h)}" fill="none" stroke="#4f46e5" stroke-width="${f(rw)}" stroke-dasharray="${f(6 / z)} ${f(4 / z)}"/>`;
+    s += `<g transform="translate(${f(u.x + u.w)} ${f(u.y + u.h)})"><rect x="${f(6 / z)}" y="${f(4 / z)}" width="${f(66 / z)}" height="${f(18 / z)}" rx="${f(4 / z)}" fill="#0f172a" opacity=".85"/><text x="${f(39 / z)}" y="${f(17 / z)}" fill="#fff" font-size="${f(11 / z)}" text-anchor="middle" font-family="system-ui, sans-serif">${ids.length} selected</text></g>`;
+  }
+  return s;
+}
+
+function renderScene() {
+  worldG.setAttribute('transform', `translate(${f(state.pan.x)} ${f(state.pan.y)}) scale(${f(state.zoom)})`);
+  const { w, h, bg } = state.page;
+  gridLayer.innerHTML = gridMarkup();
+  objLayer.innerHTML = state.objects.filter((o) => !o.hidden).map(objMarkup).join('');
+  uiLayer.innerHTML = uiMarkup();
+  // page rect lives in static HTML; update attrs
+  const pageRect = $('#pageRect');
+  pageRect.setAttribute('width', f(w));
+  pageRect.setAttribute('height', f(h));
+  pageRect.setAttribute('fill', bg);
+}
+
+function renderStatus() {
+  $('#zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
+  const n = state.sel.size;
+  $('#stSel').textContent = n === 0 ? 'Nothing selected'
+    : n === 1 ? describeSel() : `${n} objects selected`;
+  $('#btnGrid').classList.toggle('active', state.grid);
+  $('#btnSnap').classList.toggle('active', state.snap);
+  $('#btnUndo').disabled = !undoStack.length;
+  $('#btnRedo').disabled = !redoStack.length;
+  document.querySelectorAll('[data-tool]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.tool === state.tool));
+  svg.dataset.tool = state.tool;
+  const tip = $('#stTip');
+  if (tip) tip.textContent = TIPS[state.tool] || TIPS.select;
+}
+/* contextual status-bar hint per tool */
+const TIPS = {
+  select: 'Wheel = zoom · Space+drag = pan · Shift+click = multi · Pink line = smart align',
+  rect: 'Drag to draw a box · Shift = square · R',
+  ellipse: 'Drag to draw a circle · Shift = perfect circle · C',
+  line: 'Drag to draw a line · Shift = 45° steps · L',
+  text: 'Click the page to type · double-click existing text to edit · T',
+  hand: 'Drag to pan the view · or hold Space · H',
+};
+function describeSel() {
+  const o = byId([...state.sel][0]);
+  if (!o) return 'Nothing selected';
+  const names = { rect: 'Rectangle', ellipse: 'Circle', line: 'Line / Wall', text: 'Text', asset: (ASSET_MAP[o.assetId] || {}).name || 'Item' };
+  const b = objBox(o);
+  return `${o.name || names[o.type] || 'Object'} · ${pxToUnitStr(b.w)} × ${pxToUnitStr(b.h)} ${unitLabel()}`;
+}
+
+function renderAll() {
+  renderScene();
+  renderProps();
+  renderStatus();
+  renderLayers();
+}
+
+/* ============================================================
+   Layers panel — every object as a separate, editable layer
+   ============================================================ */
+function layerName(o) {
+  if (o.name) return o.name;
+  if (o.type === 'text') return String(o.text || 'Text').slice(0, 26);
+  if (o.type === 'asset') return (ASSET_MAP[o.assetId] || {}).name || 'Item';
+  return typeName(o);
+}
+function renderLayers() {
+  const list = $('#layerList');
+  if (!list) return;
+  const cnt = $('#layerCount');
+  if (cnt) cnt.textContent = state.objects.length;
+  const rows = [];
+  for (let i = state.objects.length - 1; i >= 0; i--) {
+    const o = state.objects[i];
+    rows.push(`<div class="layer${state.sel.has(o.id) ? ' sel' : ''}${o.hidden ? ' off' : ''}" data-lid="${o.id}" title="Click to select · double-click name to rename">
+      <button class="lay-eye" data-lay="eye" title="Show / hide / छुपाएँ">${o.hidden ? '🚫' : '👁'}</button>
+      <span class="lay-name">${esc(layerName(o))}</span>
+      <span class="lay-ops">
+        <button class="lay-btn" data-lay="up" title="Bring forward / आगे">▲</button>
+        <button class="lay-btn" data-lay="down" title="Send backward / पीछे">▼</button>
+      </span>
+    </div>`);
+  }
+  list.innerHTML = rows.join('') || '<div class="lay-empty">Canvas khali hai — koi object add karo</div>';
+}
+function layerMove(id, dir) {
+  const i = state.objects.findIndex((o) => o.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= state.objects.length) return;
+  const before = snap();
+  const arr = state.objects.slice();
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  state.objects = arr;
+  pushUndo(before);
+  renderAll();
+}
+function layerHide(id) {
+  const o = byId(id);
+  if (!o) return;
+  const before = snap();
+  o.hidden = !o.hidden;
+  if (o.hidden) state.sel.delete(id);
+  pushUndo(before);
+  renderAll();
+}
+function layerRename(id) {
+  const row = document.querySelector(`.layer[data-lid="${id}"]`);
+  const o = byId(id);
+  if (!row || !o) return;
+  const nameEl = row.querySelector('.lay-name');
+  if (!nameEl || row.querySelector('.lay-name-input')) return;
+  const before = snap();
+  const inp = document.createElement('input');
+  inp.className = 'lay-name-input';
+  inp.value = o.name || layerName(o);
+  nameEl.replaceWith(inp);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const commit = (save) => {
+    if (done) return;
+    done = true;
+    if (save) {
+      const v = inp.value.trim();
+      if (v && v !== layerName(o)) { o.name = v; pushUndo(before); }
+    }
+    renderAll();
+  };
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();               /* Enter/Esc must not hit global shortcuts */
+    if (e.key === 'Enter') commit(true);
+    else if (e.key === 'Escape') commit(false);
+  });
+  inp.addEventListener('blur', () => commit(true));
+}
+(() => {
+  const listEl = $('#layerList');
+  if (!listEl) return;
+  listEl.addEventListener('click', (e) => {
+    const row = e.target.closest('.layer');
+    if (!row) return;
+    const id = row.dataset.lid;
+    const btn = e.target.closest('[data-lay]');
+    if (btn) {
+      if (btn.dataset.lay === 'eye') { layerHide(id); return; }
+      if (btn.dataset.lay === 'up') { layerMove(id, 1); return; }
+      if (btn.dataset.lay === 'down') { layerMove(id, -1); return; }
+    }
+    if (e.target.closest('.lay-name-input')) return;
+    if (e.shiftKey) {
+      if (state.sel.has(id)) state.sel.delete(id); else state.sel.add(id);
+    } else {
+      state.sel = new Set([id]);
+    }
+    renderAll();
+  });
+  listEl.addEventListener('dblclick', (e) => {
+    const nameEl = e.target.closest('.lay-name');
+    if (!nameEl) return;
+    const row = nameEl.closest('.layer');
+    if (row) layerRename(row.dataset.lid);
+  });
+})();
+
+/* ============================================================
+   Properties panel
+   ============================================================ */
+function m(v) { return (v / 40); }          // px → meters
+function u(v) { return v * 40; }            // meters → px
+
+/* ---------- display units: m / ft / in / mm (internal always px @ 40/m) ---------- */
+const UNITS = {
+  m:  { s: 1, dp: 2, step: 0.01 },
+  ft: { s: 3.280839895, dp: 2, step: 0.01 },
+  in: { s: 39.37007874, dp: 2, step: 0.01 },
+  mm: { s: 1000, dp: 1, step: 1 },
+};
+function unitCfg() { return UNITS[state.unit] || UNITS.m; }
+function unitLabel() { return UNITS[state.unit] ? state.unit : 'm'; }
+function rdp(v, dp) { const p = Math.pow(10, dp); return Math.round(v * p) / p; }
+function mToUnit(mVal) { const c = unitCfg(); return rdp(mVal * c.s, c.dp); }   // meters → unit number
+function unitToM(val) { return val / unitCfg().s; }                            // unit → meters
+function pxToUnit(px) { return mToUnit(m(px)); }                               // px → unit number
+function pxToUnitStr(px) { return pxToUnit(px).toFixed(unitCfg().dp); }        // px → unit string
+function areaToUnitStr(m2) {
+  const c = unitCfg();
+  const a = m2 * c.s * c.s;
+  const dp = state.unit === 'mm' ? 0 : (a >= 10 ? 1 : 2);
+  return rdp(a, dp) + ' ' + unitLabel() + '²';
+}
+function fm(v) { return pxToUnit(v); }        // input-value helper (unit-aware)
+
+function typeName(o) {
+  return { rect: 'Rectangle', ellipse: 'Circle / Oval', line: 'Line / Wall', text: 'Text', asset: (ASSET_MAP[o.assetId] || {}).name || 'Item' }[o.type];
+}
+function hasLabel(o) {
+  if (o.type !== 'asset') return false;
+  const a = ASSET_MAP[o.assetId];
+  return !!(a && a.draw.length >= 3);
+}
+/* quick-pick colour swatches (one-tap, no OS picker needed) */
+const SW_COLORS = ['#ffffff', '#f1f5f9', '#0f172a', '#dc2626', '#f59e0b', '#16a34a', '#2563eb', '#7c3aed', '#db2777'];
+function swatchRow(prop, cur) {
+  return `<div class="swatches" data-swatch-for="${prop}">${SW_COLORS.map((c) =>
+    `<button type="button" class="sw${cur === c ? ' on' : ''}" data-color="${c}" style="background:${c}" title="${c}"></button>`).join('')}</div>`;
+}
+
+function renderProps() {
+  /* self-heal: drop selection ids that no longer exist */
+  if (state.sel.size) {
+    state.sel = new Set([...state.sel].filter((id) => state.objects.some((o) => o.id === id)));
+  }
+  const ids = [...state.sel];
+  if (!ids.length) {
+    const p = state.page;
+    propsEl.innerHTML = `
+      <div class="p-head">📄 Page</div>
+      <div class="p-body">
+        <div class="p-label">Quick sizes</div>
+        <div class="chips">
+          <button class="chip" data-page="12x8">Shop ${mToUnit(12)}×${mToUnit(8)}</button>
+          <button class="chip" data-page="10x7">Store ${mToUnit(10)}×${mToUnit(7)}</button>
+          <button class="chip" data-page="8x6">Room ${mToUnit(8)}×${mToUnit(6)}</button>
+          <button class="chip" data-page="6.4x4">Front ${mToUnit(6.4)}×${mToUnit(4)}</button>
+        </div>
+        <div class="row2">
+          <label>Width (${unitLabel()})<input type="number" data-page-prop="w" step="${unitCfg().step}" min="${mToUnit(1)}" max="${mToUnit(60)}" value="${fm(p.w)}"></label>
+          <label>Height (${unitLabel()})<input type="number" data-page-prop="h" step="${unitCfg().step}" min="${mToUnit(1)}" max="${mToUnit(60)}" value="${fm(p.h)}"></label>
+        </div>
+        <label class="iline">Background <input type="color" data-page-prop="bg" value="${p.bg}"></label>
+        <label class="iline"><input type="checkbox" data-page-prop="grid" ${state.grid ? 'checked' : ''}> Show grid</label>
+        <label class="iline"><input type="checkbox" data-page-prop="snap" ${state.snap ? 'checked' : ''}> Snap to grid (${mToUnit(0.5)} ${unitLabel()})</label>
+      </div>
+      <div class="p-head">💡 How to use</div>
+      <div class="p-body tips">
+        <p><b>1.</b> Click an item on the left — or drag it onto the page.</p>
+        <p><b>2.</b> Drag to move · corner dots resize · orange dot rotates.</p>
+        <p><b>3.</b> Double-click any text to edit it.</p>
+        <p><b>4.</b> <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove.</p>
+        <button class="btn wide" data-cmd="help">Open full help</button>
+      </div>`;
+    return;
+  }
+
+  const multi = ids.length > 1;
+  const o = byId(ids[0]);
+  let html = `<div class="p-head">🎛 ${multi ? `${ids.length} objects` : typeName(o)}</div><div class="p-body">`;
+
+  if (!multi) {
+    if (o.type === 'line') {
+      html += `<div class="row2">
+        <label>X1 (${unitLabel()})<input type="number" data-prop="x1" step="${unitCfg().step}" value="${fm(o.x)}"></label>
+        <label>Y1 (${unitLabel()})<input type="number" data-prop="y1" step="${unitCfg().step}" value="${fm(o.y)}"></label>
+        <label>X2 (${unitLabel()})<input type="number" data-prop="x2" step="${unitCfg().step}" value="${fm(o.x + o.w)}"></label>
+        <label>Y2 (${unitLabel()})<input type="number" data-prop="y2" step="${unitCfg().step}" value="${fm(o.y + o.h)}"></label>
+      </div>`;
+    } else {
+      html += `<div class="row2">
+        <label>X (${unitLabel()})<input type="number" data-prop="x" step="${unitCfg().step}" value="${fm(o.x)}"></label>
+        <label>Y (${unitLabel()})<input type="number" data-prop="y" step="${unitCfg().step}" value="${fm(o.y)}"></label>
+        <label>W (${unitLabel()})<input type="number" data-prop="w" step="${unitCfg().step}" min="${mToUnit(m(MIN_SIZE))}" value="${fm(o.w)}"></label>
+        <label>H (${unitLabel()})<input type="number" data-prop="h" step="${unitCfg().step}" min="${mToUnit(m(MIN_SIZE))}" value="${fm(o.h)}"></label>
+      </div>`;
+    }
+    html += `<label>Rotation °<input type="number" data-prop="rot" step="15" value="${Math.round(o.rot || 0)}"></label>`;
+
+    if (o.type === 'text') {
+      html += `<label>Text<textarea data-prop="text" rows="2">${esc(o.text)}</textarea></label>
+        <div class="row2">
+          <label>Font size<input type="number" data-prop="fontSize" step="1" min="6" max="120" value="${o.fontSize}"></label>
+          <label class="iline nobot"><input type="checkbox" data-prop="bold" ${o.weight >= 700 ? 'checked' : ''}> Bold</label>
+        </div>
+        <label>Color <input type="color" data-prop="fill" value="${o.fill}"></label>
+        ${swatchRow('fill', o.fill)}`;
+    } else if (o.type === 'rect' || o.type === 'ellipse') {
+      html += `<label>Fill <input type="color" data-prop="fill" value="${o.fill === 'none' ? '#ffffff' : o.fill}"></label>
+        ${swatchRow('fill', o.fill)}
+        <label class="iline"><input type="checkbox" data-prop="fillnone" ${o.fill === 'none' ? 'checked' : ''}> No fill (transparent)</label>
+        <label>Border <input type="color" data-prop="stroke" value="${o.stroke}"></label>
+        ${swatchRow('stroke', o.stroke)}
+        <div class="row2">
+          <label>Border width<input type="number" data-prop="sw" step="0.5" min="0.5" max="20" value="${o.sw}"></label>
+          ${o.type === 'rect' ? `<label>Corner radius<input type="number" data-prop="rx" step="1" min="0" max="60" value="${o.rx || 0}"></label>` : '<label></label>'}
+        </div>`;
+    } else if (o.type === 'line') {
+      html += `<label>Line color <input type="color" data-prop="stroke" value="${o.stroke}"></label>
+        ${swatchRow('stroke', o.stroke)}
+        <div class="row2">
+          <label>Line width<input type="number" data-prop="sw" step="1" min="1" max="30" value="${o.sw}"></label>
+          <label class="iline nobot"><input type="checkbox" data-prop="arrow" ${o.arrow ? 'checked' : ''}> Arrow</label>
+        </div>`;
+    } else if (hasLabel(o)) {
+      html += `<label>Label text<input type="text" data-prop="label" placeholder="(default text)" value="${esc(o.label || '')}"></label>`;
+    } else if (o.type === 'asset') {
+      html += `<p class="note">This item has a built-in style. Use position, size & rotation — or pick a coloured Basic shape.</p>`;
+    }
+  }
+
+  html += `</div><div class="p-head">Arrange</div><div class="p-body">
+    <div class="btnrow">
+      <button class="btn sq" data-cmd="back" title="Send to back">⏪</button>
+      <button class="btn sq" data-cmd="bwd" title="Backward">◀</button>
+      <button class="btn sq" data-cmd="fwd" title="Forward">▶</button>
+      <button class="btn sq" data-cmd="front" title="Bring to front">⏩</button>
+      <button class="btn sq" data-cmd="center" title="Centre on page">🎯</button>
+    </div>`;
+
+  if (ids.length >= 1) {
+    const pg = ids.length === 1;   // single selection aligns to the page
+    const t = (label) => pg ? `${label} to page / पेज तक` : label;
+    html += `<div class="btnrow">
+      <button class="btn sq" data-align="l" title="${t('Align left')}">⇤</button>
+      <button class="btn sq" data-align="h" title="${t('Align centre')}">↔</button>
+      <button class="btn sq" data-align="r" title="${t('Align right')}">⇥</button>
+      <button class="btn sq" data-align="t" title="${t('Align top')}">⤒</button>
+      <button class="btn sq" data-align="m" title="${t('Align middle')}">↕</button>
+      <button class="btn sq" data-align="b" title="${t('Align bottom')}">⤓</button>
+    </div>`;
+  }
+
+  html += `<div class="btnrow wide-row">
+      <button class="btn grow" data-cmd="dup">⧉ Duplicate</button>
+      <button class="btn grow danger" data-cmd="del">🗑 Delete</button>
+    </div></div>`;
+  propsEl.innerHTML = html;
+}
+
+/* ============================================================
+   Toast
+   ============================================================ */
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+/* ============================================================
+   Tools
+   ============================================================ */
+function setTool(t) {
+  state.tool = t;
+  renderStatus();
+}
+
+/* ============================================================
+   Object operations
+   ============================================================ */
+function addObjectAt(assetId, wx, wy) {
+  const a = ASSET_MAP[assetId];
+  if (!a) return;
+  const before = snap();
+  const o = {
+    id: newId(), type: 'asset', assetId,
+    x: snapv(wx - a.w / 2), y: snapv(wy - a.h / 2),
+    w: a.w, h: a.h, rot: 0,
+    stroke: '#334155', fill: '#ffffff', sw: 1.6, label: '',
+  };
+  state.objects.push(o);
+  state.sel = new Set([o.id]);
+  pushUndo(before);
+  renderAll();
+  toast(`Added ${a.name}`);
+}
+function addAtViewCenter(assetId) {
+  const r = stage.getBoundingClientRect();
+  const [wx, wy] = screenToWorld(r.left + r.width / 2, r.top + r.height / 2);
+  const off = (state.addSeq++ % 6) * 12;
+  addObjectAt(assetId, wx + off, wy + off);
+}
+function deleteSel() {
+  if (!state.sel.size) return;
+  const before = snap();
+  state.objects = state.objects.filter((o) => !state.sel.has(o.id));
+  state.sel.clear();
+  pushUndo(before);
+  renderAll();
+  toast('Deleted — Ctrl+Z to undo');
+}
+function duplicateSel() {
+  if (!state.sel.size) return;
+  const before = snap();
+  const clones = [];
+  [...state.sel].forEach((id) => {
+    const o = byId(id);
+    if (!o) return;
+    const c = JSON.parse(JSON.stringify(o));
+    c.id = newId();
+    c.x += SNAP; c.y += SNAP;
+    clones.push(c);
+  });
+  state.objects.push(...clones);
+  state.sel = new Set(clones.map((c) => c.id));
+  pushUndo(before);
+  renderAll();
+  toast('Duplicated ✓');
+}
+/* clipboard (in-app, works offline & in file://) */
+let clipboard = [];
+function copySel() {
+  if (!state.sel.size) return toast('Nothing selected');
+  clipboard = [...state.sel].map((id) => JSON.parse(JSON.stringify(byId(id))));
+  toast(`Copied ${clipboard.length} ✓`);
+}
+function cutSel() {
+  if (!state.sel.size) return toast('Nothing selected');
+  copySel();
+  deleteSel();
+}
+function pasteClip() {
+  if (!clipboard.length) return toast('Clipboard empty');
+  const before = snap();
+  const clones = clipboard.map((o) => {
+    const c = JSON.parse(JSON.stringify(o));
+    c.id = newId();
+    c.x += SNAP; c.y += SNAP;
+    return c;
+  });
+  state.objects.push(...clones);
+  state.sel = new Set(clones.map((c) => c.id));
+  pushUndo(before);
+  renderAll();
+  toast(`Pasted ${clones.length} ✓`);
+}
+function selectAll() {
+  state.sel = new Set(state.objects.map((o) => o.id));
+  renderAll();
+}
+function reorder(cmd) {
+  if (!state.sel.size) return;
+  const before = snap();
+  const sel = state.objects.filter((o) => state.sel.has(o.id));
+  const rest = state.objects.filter((o) => !state.sel.has(o.id));
+  if (cmd === 'front') state.objects = [...rest, ...sel];
+  else if (cmd === 'back') state.objects = [...sel, ...rest];
+  else if (cmd === 'fwd') {
+    state.objects = state.objects.slice();
+    for (let i = state.objects.length - 2; i >= 0; i--) {
+      if (state.sel.has(state.objects[i].id) && !state.sel.has(state.objects[i + 1].id)) {
+        [state.objects[i], state.objects[i + 1]] = [state.objects[i + 1], state.objects[i]];
+      }
+    }
+  } else if (cmd === 'bwd') {
+    state.objects = state.objects.slice();
+    for (let i = 1; i < state.objects.length; i++) {
+      if (state.sel.has(state.objects[i].id) && !state.sel.has(state.objects[i - 1].id)) {
+        [state.objects[i], state.objects[i - 1]] = [state.objects[i - 1], state.objects[i]];
+      }
+    }
+  }
+  pushUndo(before);
+  renderAll();
+}
+function centerOnPage() {
+  if (!state.sel.size) return;
+  const before = snap();
+  const u = selAABB();
+  const dx = state.page.w / 2 - (u.x + u.w / 2);
+  const dy = state.page.h / 2 - (u.y + u.h / 2);
+  [...state.sel].forEach((id) => { const o = byId(id); o.x += dx; o.y += dy; });
+  pushUndo(before);
+  renderAll();
+}
+function alignSel(kind) {
+  if (state.sel.size < 1) return;
+  const before = snap();
+  /* one object → align to the page; several → align within the group */
+  const u = state.sel.size === 1
+    ? { x: 0, y: 0, w: state.page.w, h: state.page.h }
+    : selAABB();
+  [...state.sel].forEach((id) => {
+    const o = byId(id);
+    const b = aabb(o);
+    if (kind === 'l') o.x += u.x - b.x;
+    if (kind === 'r') o.x += (u.x + u.w) - (b.x + b.w);
+    if (kind === 'h') o.x += (u.x + u.w / 2) - (b.x + b.w / 2);
+    if (kind === 't') o.y += u.y - b.y;
+    if (kind === 'b') o.y += (u.y + u.h) - (b.y + b.h);
+    if (kind === 'm') o.y += (u.y + u.h / 2) - (b.y + b.h / 2);
+  });
+  pushUndo(before);
+  renderAll();
+}
+
+/* ============================================================
+   Resize math (anchor-preserving, rotation-aware)
+   ============================================================ */
+const RESIZE_SIGNS = {
+  se: [1, 1], ne: [1, -1], sw: [-1, 1], nw: [-1, -1],
+  e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1],
+};
+const ANCHOR_LOCAL = { // anchor offset within START rect (fractions)
+  se: [0, 0], ne: [0, 1], sw: [1, 0], nw: [1, 1],
+  e: [0, 0.5], w: [1, 0.5], n: [0.5, 1], s: [0.5, 0],
+};
+const ANCHOR_NEW = { // anchor offset within NEW rect (fractions)
+  se: [0, 0], ne: [0, 1], sw: [1, 0], nw: [1, 1],
+  e: [0, 0.5], w: [1, 0.5], n: [0.5, 1], s: [0.5, 0],
+};
+
+function beginResize(g, handle, o) {
+  const s = { x: o.x, y: o.y, w: o.w, h: o.h, rot: o.rot || 0 };
+  const b = { x: s.x, y: s.y, w: s.w, h: s.h }; // raw for line = signed; lines don't reach here
+  const th = s.rot * Math.PI / 180;
+  const cos = Math.cos(th), sin = Math.sin(th);
+  const [fx, fy] = ANCHOR_LOCAL[handle];
+  const lx = s.x + fx * s.w, ly = s.y + fy * s.h;
+  const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+  const dx = lx - cx, dy = ly - cy;
+  g.start = s;
+  g.A = [cx + dx * cos - dy * sin, cy + dx * sin + dy * cos];
+  g.handle = handle;
+}
+function applyResize(g, pt) {
+  const s = g.start;
+  const th = s.rot * Math.PI / 180;
+  const cos = Math.cos(th), sin = Math.sin(th);
+  const px = pt[0] - g.A[0], py = pt[1] - g.A[1];
+  const lx = px * cos + py * sin;    // (P − A) · u
+  const ly = -px * sin + py * cos;   // (P − A) · v
+  const [sx, sy] = RESIZE_SIGNS[g.handle];
+  let w = sx !== 0 ? sx * lx : s.w;
+  let h = sy !== 0 ? sy * ly : s.h;
+
+  const corner = sx !== 0 && sy !== 0;
+  if (g.shift && corner && s.h > 0 && s.w > 0) {
+    const k = s.w / s.h;
+    if (w / h > k) h = w / k; else w = h * k;
+  } else if (g.shift) {
+    if (g.handle === 'e' && s.w > 0) h = w * (s.h / s.w);
+    if (g.handle === 'w' && s.w > 0) h = w * (s.h / s.w);
+    if (g.handle === 'n' && s.h > 0) w = h * (s.w / s.h);
+    if (g.handle === 's' && s.h > 0) w = h * (s.w / s.h);
+  }
+  w = Math.max(w, MIN_SIZE);
+  h = Math.max(h, MIN_SIZE);
+  if (state.snap && s.rot === 0) { w = snapv(w); h = snapv(h); w = Math.max(w, MIN_SIZE); h = Math.max(h, MIN_SIZE); }
+
+  const [ax, ay] = ANCHOR_NEW[g.handle];
+  const rx = ax * w - w / 2, ry = ay * h - h / 2;
+  const wx = g.A[0] - (rx * cos - ry * sin);
+  const wy = g.A[1] - (rx * sin + ry * cos);
+  return { x: wx - w / 2, y: wy - h / 2, w, h };
+}
+
+/* ============================================================
+   Pointer interaction
+   ============================================================ */
+function setBadge(text, sx, sy) {
+  if (!text) { badge.hidden = true; return; }
+  badge.hidden = false;
+  badge.textContent = text;
+  const r = stage.getBoundingClientRect();
+  badge.style.left = (sx - r.left + 14) + 'px';
+  badge.style.top = (sy - r.top + 14) + 'px';
+}
+function hideBadge() { badge.hidden = true; }
+
+/* active pointers — powers two-finger pinch zoom on touch devices */
+const ptrs = new Map();
+
+svg.addEventListener('pointerdown', (e) => {
+  if (editing) commitInline();
+  /* pinch is touch-only: mouse/pen never start a pinch session */
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  if (ptrs.size === 2) {
+    /* two fingers → pinch zoom; cancel whatever the first finger was doing */
+    const g = state.gesture;
+    state.gesture = null;
+    state.marquee = null;
+    state.guides = [];
+    svg.classList.remove('grabbing');
+    hideBadge();
+    if (g && g.before) restore(g.before);
+    else if (g) renderAll();
+    const p = [...ptrs.values()];
+    state.pinch = {
+      d0: Math.max(1, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)),
+      z0: state.zoom,
+      mx: (p[0].x + p[1].x) / 2,
+      my: (p[0].y + p[1].y) / 2,
+    };
+    return;
+  }
+  if (state.pinch) return;
+  if (e.button === 1 || state.tool === 'hand' || state.space) {
+    e.preventDefault();
+    try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    state.gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, px: state.pan.x, py: state.pan.y };
+    svg.classList.add('grabbing');
+    return;
+  }
+  if (e.button !== 0) return;
+  const wp = screenToWorld(e.clientX, e.clientY);
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+
+  /* draw tools work anywhere */
+  if (state.tool === 'rect') {
+    const before = snap();
+    const x = state.snap ? snapv(wp[0]) : wp[0];
+    const y = state.snap ? snapv(wp[1]) : wp[1];
+    const o = {
+      id: newId(), type: 'rect', x, y, w: 0, h: 0, rot: 0,
+      fill: '#ffffff', stroke: '#334155', sw: 1.6,
+    };
+    state.objects.push(o);
+    state.gesture = { type: 'drawRect', id: o.id, ax: x, ay: y, before };
+    renderScene();
+    return;
+  }
+  if (state.tool === 'ellipse') {
+    const before = snap();
+    const x = state.snap ? snapv(wp[0]) : wp[0];
+    const y = state.snap ? snapv(wp[1]) : wp[1];
+    const o = {
+      id: newId(), type: 'ellipse', x, y, w: 0, h: 0, rot: 0,
+      fill: '#ffffff', stroke: '#334155', sw: 1.6,
+    };
+    state.objects.push(o);
+    state.gesture = { type: 'drawEllipse', id: o.id, ax: x, ay: y, before };
+    renderScene();
+    return;
+  }
+  if (state.tool === 'line') {
+    const before = snap();
+    const x = state.snap ? snapv(wp[0]) : wp[0];
+    const y = state.snap ? snapv(wp[1]) : wp[1];
+    const o = { id: newId(), type: 'line', x, y, w: 0, h: 0, rot: 0, stroke: '#334155', sw: 6, fill: 'none' };
+    state.objects.push(o);
+    state.gesture = { type: 'drawLine', id: o.id, ax: x, ay: y, before };
+    renderScene();
+    return;
+  }
+  if (state.tool === 'text') {
+    const before = snap();
+    const o = {
+      id: newId(), type: 'text',
+      x: state.snap ? snapv(wp[0]) : wp[0],
+      y: state.snap ? snapv(wp[1]) : wp[1],
+      w: 60, h: 22, rot: 0, text: 'Text', fontSize: 18, fill: '#0f172a', weight: 400, stroke: '#0f172a', sw: 0,
+    };
+    o.w = Math.max(40, o.text.length * o.fontSize * 0.58);
+    o.h = o.fontSize * 1.25;
+    state.objects.push(o);
+    state.sel = new Set([o.id]);
+    pushUndo(before);
+    renderAll();
+    /* Cancel pointerdown so no mousedown fires: mousedown's default focusing
+       action would move focus to the canvas and instantly blur-commit the
+       editor we are about to open (text tool "won't edit" bug). */
+    e.preventDefault();
+    openInline(o, 'text');
+    setTool('select');
+    return;
+  }
+
+  /* select tool */
+  const hEl = e.target.closest && e.target.closest('[data-handle]');
+  if (hEl && state.sel.size === 1) {
+    const o = byId([...state.sel][0]);
+    const handle = hEl.dataset.handle;
+    const g = { type: handle === 'rotate' ? 'rotate' : (handle === 'p1' || handle === 'p2' ? 'endpoint' : 'resize'), id: o.id, handle, before: snap(), shift: e.shiftKey, wp };
+    if (g.type === 'resize') beginResize(g, handle, o);
+    if (g.type === 'rotate') {
+      const b = objBox(o);
+      g.center = [b.x + b.w / 2, b.y + b.h / 2];
+      g.a0 = Math.atan2(wp[1] - g.center[1], wp[0] - g.center[0]);
+      g.rot0 = o.rot || 0;
+    }
+    if (g.type === 'endpoint') g.orig = { x: o.x, y: o.y, w: o.w, h: o.h };
+    state.gesture = g;
+    return;
+  }
+
+  const objEl = e.target.closest && e.target.closest('[data-id]');
+  if (objEl) {
+    const id = objEl.dataset.id;
+    if (e.shiftKey) {
+      if (state.sel.has(id)) state.sel.delete(id); else state.sel.add(id);
+      renderAll();
+      return;
+    }
+    if (!state.sel.has(id)) state.sel = new Set([id]);
+    const g = { type: 'move', before: snap(), wp, orig: new Map(), u0: selAABB() };
+    [...state.sel].forEach((sid) => {
+      const o = byId(sid);
+      if (o) g.orig.set(sid, { x: o.x, y: o.y });
+    });
+    state.gesture = g;
+    renderAll();
+    return;
+  }
+
+  /* empty space → marquee */
+  state.marquee = { x: wp[0], y: wp[1], w: 0, h: 0 };
+  if (!e.shiftKey) state.sel.clear();
+  state.gesture = { type: 'marquee', ox: wp[0], oy: wp[1], add: e.shiftKey };
+  renderAll();
+});
+
+svg.addEventListener('pointermove', (e) => {
+  const wp = screenToWorld(e.clientX, e.clientY);
+  $('#stCursor').textContent = `X ${pxToUnitStr(wp[0])} · Y ${pxToUnitStr(wp[1])} ${unitLabel()}`;
+
+  /* two-finger pinch: pan by midpoint drift, zoom by finger spread */
+  if (state.pinch) {
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size >= 2) {
+      const p = [...ptrs.values()];
+      const d = Math.max(1, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y));
+      const mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+      const r = stage.getBoundingClientRect();
+      state.pan.x += mx - state.pinch.mx;
+      state.pan.y += my - state.pinch.my;
+      state.pinch.mx = mx;
+      state.pinch.my = my;
+      const target = clamp(state.pinch.z0 * d / state.pinch.d0, 0.1, 6);
+      if (Math.abs(target - state.zoom) > 1e-9) zoomAt(target / state.zoom, mx - r.left, my - r.top);
+      else renderScene();
+    }
+    return;
+  }
+
+  const g = state.gesture;
+  if (!g) return;
+
+  if (g.type === 'pan') {
+    state.pan.x = g.px + (e.clientX - g.sx);
+    state.pan.y = g.py + (e.clientY - g.sy);
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'marquee') {
+    state.marquee = {
+      x: Math.min(g.ox, wp[0]), y: Math.min(g.oy, wp[1]),
+      w: Math.abs(wp[0] - g.ox), h: Math.abs(wp[1] - g.oy),
+    };
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'move') {
+    let dx = wp[0] - g.wp[0], dy = wp[1] - g.wp[1];
+    if (state.snap && g.u0) {
+      dx = snapv(g.u0.x + dx) - g.u0.x;
+      dy = snapv(g.u0.y + dy) - g.u0.y;
+    }
+    /* smart guides: refine grid-snapped position onto nearby object/page
+       edges & centres (alignment beats grid when both are close) */
+    state.guides = [];
+    if (state.snap && g.u0) {
+      const tol = GUIDE_TOL / state.zoom;
+      const mv = { x: g.u0.x + dx, y: g.u0.y + dy, w: g.u0.w, h: g.u0.h };
+      const c = guideCandidates(state.sel);
+      const bx = bestSnap([mv.x, mv.x + mv.w / 2, mv.x + mv.w], c.xs, tol);
+      if (bx) {
+        dx += bx.d; mv.x += bx.d;
+        state.guides.push({ axis: 'v', v: bx.c.v, a: Math.min(mv.y, bx.c.a), b: Math.max(mv.y + mv.h, bx.c.b) });
+      }
+      const by = bestSnap([mv.y, mv.y + mv.h / 2, mv.y + mv.h], c.ys, tol);
+      if (by) {
+        dy += by.d; mv.y += by.d;
+        state.guides.push({ axis: 'h', v: by.c.v, a: Math.min(mv.x, by.c.a), b: Math.max(mv.x + mv.w, by.c.b) });
+      }
+    }
+    g.orig.forEach((pos, id) => {
+      const o = byId(id);
+      if (o) { o.x = pos.x + dx; o.y = pos.y + dy; }
+    });
+    const u = selAABB();
+    setBadge(`${pxToUnitStr(u.x)}, ${pxToUnitStr(u.y)} ${unitLabel()}`, e.clientX, e.clientY);
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'resize') {
+    const o = byId(g.id);
+    if (!o) return;
+    g.shift = e.shiftKey;
+    const r = applyResize(g, wp);
+    o.x = r.x; o.y = r.y; o.w = r.w; o.h = r.h;
+    setBadge(`${pxToUnitStr(r.w)} × ${pxToUnitStr(r.h)} ${unitLabel()}`, e.clientX, e.clientY);
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'rotate') {
+    const o = byId(g.id);
+    if (!o) return;
+    const a = Math.atan2(wp[1] - g.center[1], wp[0] - g.center[0]);
+    let deg = g.rot0 + (a - g.a0) * 180 / Math.PI;
+    if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+    deg = ((deg % 360) + 360) % 360;
+    if (deg > 180) deg -= 360;
+    o.rot = Math.round(deg * 10) / 10;
+    setBadge(`${Math.round(o.rot)}°`, e.clientX, e.clientY);
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'endpoint') {
+    const o = byId(g.id);
+    if (!o) return;
+    let px = state.snap ? snapv(wp[0]) : wp[0];
+    let py = state.snap ? snapv(wp[1]) : wp[1];
+    if (e.shiftKey) {
+      // snap angle relative to the other endpoint
+      const ox = g.handle === 'p1' ? o.x + o.w : o.x;
+      const oy = g.handle === 'p1' ? o.y + o.h : o.y;
+      const ang = Math.atan2(py - oy, px - ox);
+      const step = Math.PI / 4;
+      const sa = Math.round(ang / step) * step;
+      const len = Math.hypot(px - ox, py - oy);
+      px = ox + Math.cos(sa) * len;
+      py = oy + Math.sin(sa) * len;
+      if (state.snap) { px = snapv(px); py = snapv(py); }
+    }
+    if (g.handle === 'p1') { o.x = px; o.y = py; o.w = g.orig.x + g.orig.w - px; o.h = g.orig.y + g.orig.h - py; }
+    else { o.w = px - o.x; o.h = py - o.y; }
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'drawRect' || g.type === 'drawEllipse') {
+    const o = byId(g.id);
+    if (!o) return;
+    let dx = wp[0] - g.ax, dy = wp[1] - g.ay;
+    if (e.shiftKey) { const mm = Math.max(Math.abs(dx), Math.abs(dy)); dx = (dx < 0 ? -1 : 1) * mm; dy = (dy < 0 ? -1 : 1) * mm; }
+    let x = Math.min(g.ax, g.ax + dx), y = Math.min(g.ay, g.ay + dy);
+    let w = Math.abs(dx), h = Math.abs(dy);
+    if (state.snap) {
+      x = snapv(x); y = snapv(y);
+      w = snapv(x + w) - x; h = snapv(y + h) - y;
+    }
+    o.x = x; o.y = y; o.w = Math.max(0, w); o.h = Math.max(0, h);
+    setBadge(`${pxToUnitStr(o.w)} × ${pxToUnitStr(o.h)} ${unitLabel()}`, e.clientX, e.clientY);
+    renderScene();
+    return;
+  }
+
+  if (g.type === 'drawLine') {
+    const o = byId(g.id);
+    if (!o) return;
+    let ex = wp[0], ey = wp[1];
+    if (e.shiftKey) {
+      const dx = ex - g.ax, dy = ey - g.ay;
+      const ang = Math.atan2(dy, dx);
+      const sa = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
+      const len = Math.hypot(dx, dy);
+      ex = g.ax + Math.cos(sa) * len;
+      ey = g.ay + Math.sin(sa) * len;
+    }
+    if (state.snap) { ex = snapv(ex); ey = snapv(ey); }
+    o.w = ex - g.ax; o.h = ey - g.ay;
+    setBadge(`${pxToUnitStr(Math.abs(o.w))}, ${pxToUnitStr(Math.abs(o.h))} ${unitLabel()}`, e.clientX, e.clientY);
+    renderScene();
+    return;
+  }
+});
+
+svg.addEventListener('pointerup', (e) => {
+  ptrs.delete(e.pointerId);
+  if (state.pinch && ptrs.size < 2) state.pinch = null;
+  const g = state.gesture;
+  state.gesture = null;
+  svg.classList.remove('grabbing');
+  hideBadge();
+  state.guides = [];
+  if (!g) return;
+
+  if (g.type === 'pan') return;
+
+  if (g.type === 'marquee') {
+    const m = state.marquee;
+    state.marquee = null;
+    if (m && (m.w > 4 || m.h > 4)) {
+      const hit = state.objects.filter((o) => {
+        const b = aabb(o);
+        return b.x < m.x + m.w && b.x + b.w > m.x && b.y < m.y + m.h && b.y + b.h > m.y;
+      });
+      if (m.add) hit.forEach((o) => state.sel.add(o.id));
+      else state.sel = new Set(hit.map((o) => o.id));
+    }
+    renderAll();
+    return;
+  }
+
+  if (g.type === 'drawRect' || g.type === 'drawLine' || g.type === 'drawEllipse') {
+    const o = byId(g.id);
+    const tiny = o && (Math.abs(o.w) < 5 && Math.abs(o.h) < 5);
+    if (tiny || !o) {
+      restore(g.before);   // discard the accidental tiny shape
+      return;
+    }
+    pushUndo(g.before);
+    state.sel = new Set([g.id]);
+    setTool('select');
+    renderAll();
+    return;
+  }
+
+  pushUndo(g.before);
+  renderAll();
+});
+
+/* browser stole the touch (system gesture, rotation…) → abort cleanly */
+svg.addEventListener('pointercancel', (e) => {
+  ptrs.delete(e.pointerId);
+  if (state.pinch && ptrs.size < 2) state.pinch = null;
+  const g = state.gesture;
+  state.gesture = null;
+  state.marquee = null;
+  state.guides = [];
+  svg.classList.remove('grabbing');
+  hideBadge();
+  if (!g) return;
+  if (g.before) restore(g.before);
+  else renderAll();
+});
+
+/* Double-click → edit text/label.
+   NOTE: we must NOT trust e.target here. svg.setPointerCapture() on pointerdown
+   retargets the compatibility mouse events (click/dblclick) to the svg root, so
+   e.target.closest('[data-id]') always returned null and the editor never opened.
+   Hit-test geometrically instead — coordinates stay correct under capture. */
+function dblEditTarget(wx, wy) {
+  for (let i = state.objects.length - 1; i >= 0; i--) {
+    const o = state.objects[i];
+    if (o.type !== 'text' && !hasLabel(o)) continue;   // only editable objects
+    const b = aabb(o);
+    if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) return o;
+  }
+  return null;
+}
+
+svg.addEventListener('dblclick', (e) => {
+  let o = null;
+  const [wx, wy] = screenToWorld(e.clientX, e.clientY);
+  o = dblEditTarget(wx, wy);                       // capture-safe geometric hit
+  if (!o && e.target.closest) {                    // fallback (no coords / plain DOM)
+    const el = e.target.closest('[data-id]');
+    if (el) { const t = byId(el.dataset.id); if (t && (t.type === 'text' || hasLabel(t))) o = t; }
+  }
+  if (!o) return;
+  if (!state.sel.has(o.id)) { state.sel = new Set([o.id]); renderAll(); }
+  if (o.type === 'text') openInline(o, 'text');
+  else openInline(o, 'label');
+});
+
+svg.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * 0.0014), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function zoomAt(factor, sx, sy) {
+  const z0 = state.zoom;
+  const z1 = clamp(z0 * factor, 0.1, 6);
+  const wx = (sx - state.pan.x) / z0;
+  const wy = (sy - state.pan.y) / z0;
+  state.zoom = z1;
+  state.pan.x = sx - wx * z1;
+  state.pan.y = sy - wy * z1;
+  renderScene();
+  renderStatus();
+}
+function zoomStep(dir) {
+  const r = stage.getBoundingClientRect();
+  zoomAt(dir > 0 ? 1.25 : 0.8, r.width / 2, r.height / 2);
+}
+function fitView() {
+  const r = stage.getBoundingClientRect();
+  const pad = 56;
+  const z = Math.min((r.width - pad * 2) / state.page.w, (r.height - pad * 2) / state.page.h);
+  state.zoom = clamp(z, 0.1, 4);
+  state.pan.x = (r.width - state.page.w * state.zoom) / 2;
+  state.pan.y = (r.height - state.page.h * state.zoom) / 2;
+  renderScene();
+  renderStatus();
+}
+
+/* ============================================================
+   Inline text editing
+   ============================================================ */
+function openInline(o, field) {
+  const b = objBox(o);
+  const [sx, sy] = worldToScreen(b.x, b.y);
+  inlineEdit.hidden = false;
+  inlineEdit.value = o[field] || '';
+  inlineEdit.placeholder = field === 'label' ? 'Type label…' : 'Type text…';
+  inlineEdit.style.left = sx + 'px';
+  inlineEdit.style.top = sy + 'px';
+  inlineEdit.style.width = Math.max(90, b.w * state.zoom) + 'px';
+  inlineEdit.style.height = Math.max(30, b.h * state.zoom) + 'px';
+  inlineEdit.style.fontSize = Math.max(13, ((o.fontSize || 16) * state.zoom)) + 'px';
+  editing = { id: o.id, field, before: snap() };
+  inlineEdit.focus();
+  inlineEdit.select();
+  /* Re-focus on the next frame: a focusing default action still pending from
+     the triggering event (mousedown/dblclick) runs first and would steal focus,
+     blurring the editor into an instant commit ("text won't edit" bug). */
+  requestAnimationFrame(() => {
+    if (editing && editing.id === o.id && !inlineEdit.hidden && document.activeElement !== inlineEdit) {
+      inlineEdit.focus();
+      inlineEdit.select();
+    }
+  });
+}
+function commitInline() {
+  if (!editing) return;
+  const { id, field, before } = editing;
+  editing = null;
+  const o = byId(id);
+  const val = inlineEdit.value;
+  inlineEdit.hidden = true;
+  if (o && (o[field] || '') !== val) {
+    o[field] = val;
+    if (o.type === 'text') reflowText(o);
+    pushUndo(before);
+  }
+  renderAll();
+}
+function cancelInline() {
+  if (!editing) return;
+  const { before } = editing;
+  editing = null;
+  inlineEdit.hidden = true;
+  restore(before);
+}
+function reflowText(o) {
+  o.w = Math.max(30, (o.text || ' ').length * o.fontSize * 0.58);
+  o.h = o.fontSize * 1.25;
+}
+inlineEdit.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { e.preventDefault(); commitInline(); }
+  if (e.key === 'Escape') { e.preventDefault(); cancelInline(); }
+});
+inlineEdit.addEventListener('blur', () => { if (editing) commitInline(); });
+
+/* ============================================================
+   Library
+   ============================================================ */
+function buildLibrary() {
+  const wrap = $('#library');
+  let html = '';
+  CATS.forEach((cat) => {
+    const items = ASSETS.filter((a) => a.cat === cat.id);
+    if (!items.length) return;
+    html += `<details open class="cat"><summary>${cat.icon} ${cat.name} <span class="count">${items.length}</span></summary><div class="grid">`;
+    items.forEach((a) => {
+      const kw = (a.kw || '').toLowerCase();
+      html += `<button class="lib-item" data-asset="${a.id}" data-kw="${esc((a.name + ' ' + kw).toLowerCase())}" title="Click to add · or drag onto the page">
+        <span class="thumb"><svg viewBox="0 0 ${a.w} ${a.h}" preserveAspectRatio="xMidYMid meet">${a.draw(a.w, a.h, ' ')}</svg></span>
+        <span class="lbl">${a.name}</span>
+      </button>`;
+    });
+    html += `</div></details>`;
+  });
+  wrap.innerHTML = html;
+}
+
+function bindLibrary() {
+  const wrap = $('#library');
+  let drag = null;
+
+  wrap.addEventListener('pointerdown', (e) => {
+    const item = e.target.closest('.lib-item');
+    if (!item) return;
+    e.preventDefault();
+    drag = { id: item.dataset.asset, sx: e.clientX, sy: e.clientY, active: false, item };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  function onMove(e) {
+    if (!drag) return;
+    if (!drag.active && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) {
+      drag.active = true;
+      const a = ASSET_MAP[drag.id];
+      const g = document.createElement('div');
+      g.id = 'ghost';
+      g.innerHTML = `<svg viewBox="0 0 ${a.w} ${a.h}">${a.draw(a.w, a.h, ' ')}</svg>`;
+      document.body.appendChild(g);
+      drag.ghost = g;
+      document.body.classList.add('dragging');
+    }
+    if (drag.active && drag.ghost) {
+      drag.ghost.style.left = e.clientX + 'px';
+      drag.ghost.style.top = e.clientY + 'px';
+      drag.ghost.classList.toggle('over', isInStage(e.clientX, e.clientY));
+    }
+  }
+  function onUp(e) {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    document.body.classList.remove('dragging');
+    if (d.ghost) d.ghost.remove();
+    if (d.active) {
+      if (isInStage(e.clientX, e.clientY)) {
+        const [wx, wy] = screenToWorld(e.clientX, e.clientY);
+        addObjectAt(d.id, wx, wy);
+        closeLeftIfSmall();
+      }
+    } else {
+      addAtViewCenter(d.id);
+      closeLeftIfSmall();
+    }
+  }
+  function isInStage(x, y) {
+    const r = stage.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
+
+  $('#search').addEventListener('input', (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    wrap.querySelectorAll('.lib-item').forEach((it) => {
+      it.hidden = q ? !it.dataset.kw.includes(q) : false;
+    });
+    wrap.querySelectorAll('.cat').forEach((c) => {
+      const any = [...c.querySelectorAll('.lib-item')].some((i) => !i.hidden);
+      c.hidden = !any;
+      if (q) c.open = true;
+    });
+  });
+}
+
+/* ============================================================
+   Templates / page
+   ============================================================ */
+function loadTemplate(kind) {
+  const before = snap();
+  const t = buildTemplate(kind);
+  state.page = t.page;
+  state.objects = t.objects;
+  state.sel.clear();
+  state.addSeq = 0;
+  bumpUid();
+  pushUndo(before);
+  fitView();
+  renderAll();
+  toast(`Loaded “${t.name}”`);
+}
+
+/* ============================================================
+   Export / import
+   ============================================================ */
+function buildExportSVG() {
+  const { w, h, bg } = state.page;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w)}" height="${f(h)}" viewBox="0 0 ${f(w)} ${f(h)}">`;
+  s += `<rect width="${f(w)}" height="${f(h)}" fill="${bg}"/>`;
+  s += state.objects.filter((o) => !o.hidden).map(objMarkup).join('');
+  s += `</svg>`;
+  return s;
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+}
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+function exportSVG() {
+  download(new Blob([buildExportSVG()], { type: 'image/svg+xml' }), `layoutbuddy-${stamp()}.svg`);
+  toast('SVG downloaded ✓');
+}
+function exportPNG() {
+  const { w, h, bg } = state.page;
+  const scale = clamp(1600 / w, 2, 6);
+  const svgStr = buildExportSVG();
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob((b) => {
+      if (b) { download(b, `layoutbuddy-${stamp()}.png`); toast('PNG downloaded ✓'); }
+      else toast('PNG export failed');
+    }, 'image/png');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('PNG export failed'); };
+  img.src = url;
+}
+function saveJSON() {
+  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, page: state.page, objects: state.objects };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `layoutbuddy-${stamp()}.json`);
+  toast('Project saved ✓');
+}
+function openJSON() { fileInput.click(); }
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files && fileInput.files[0];
+  fileInput.value = '';
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (!d || !Array.isArray(d.objects) || !d.page) throw new Error('bad');
+      const before = snap();
+      state.page = {
+        w: clamp(+d.page.w || 480, 40, 2400),
+        h: clamp(+d.page.h || 320, 40, 2400),
+        bg: /^#[0-9a-f]{6}$/i.test(d.page.bg || '') ? d.page.bg : '#ffffff',
+      };
+      state.objects = d.objects
+        .filter((o) => o && ['asset', 'rect', 'ellipse', 'line', 'text'].includes(o.type))
+        .map((o) => ({
+          id: typeof o.id === 'string' ? o.id : newId(),
+          type: o.type, assetId: o.assetId,
+          x: +o.x || 0, y: +o.y || 0,
+          w: +o.w || 40, h: +o.h || 40,
+          rot: +o.rot || 0,
+          fill: o.fill || '#ffffff', stroke: o.stroke || '#334155', sw: +o.sw || 1.6,
+          rx: +o.rx || 0, arrow: !!o.arrow,
+          text: o.text || '', fontSize: +o.fontSize || 18, weight: +o.weight || 400,
+          label: o.label || '',
+        }))
+        .filter((o) => o.type !== 'asset' || ASSET_MAP[o.assetId]);
+      state.sel.clear();
+      state.unit = UNITS[d.unit] ? d.unit : 'm';
+      const us = $('#unitSel');
+      if (us) us.value = state.unit;
+      bumpUid();
+      pushUndo(before);
+      fitView();
+      renderAll();
+      toast('Project opened ✓');
+    } catch (err) {
+      toast('Sorry — that file is not a LayoutBuddy project');
+    }
+  };
+  rd.readAsText(file);
+});
+
+/* ============================================================
+   Commands (toolbar / props buttons)
+   ============================================================ */
+function runCmd(cmd) {
+  switch (cmd) {
+    case 'undo': undo(); break;
+    case 'redo': redo(); break;
+    case 'png': exportPNG(); break;
+    case 'svg': exportSVG(); break;
+    case 'save': saveJSON(); break;
+    case 'open': openJSON(); break;
+    case 'fit': fitView(); break;
+    case 'zin': zoomStep(1); break;
+    case 'zout': zoomStep(-1); break;
+    case 'z100': { const r = stage.getBoundingClientRect(); zoomAt(1 / state.zoom, r.width / 2, r.height / 2); break; }
+    case 'tleft': {
+      const hid = document.body.classList.toggle('hide-left');
+      $('#btnLeft').classList.toggle('active', !hid);
+      break;
+    }
+    case 'tright': {
+      const hid2 = document.body.classList.toggle('hide-right');
+      $('#btnRight').classList.toggle('active', !hid2);
+      break;
+    }
+    case 'grid': state.grid = !state.grid; renderAll(); break;
+    case 'snap': state.snap = !state.snap; renderAll(); toast(state.snap ? 'Snap ON' : 'Snap OFF'); break;
+    case 'help': $('#helpModal').hidden = false; break;
+    case 'closehelp': $('#helpModal').hidden = true; break;
+    case 'dup': duplicateSel(); break;
+    case 'del': deleteSel(); break;
+    case 'front': case 'back': case 'fwd': case 'bwd': reorder(cmd); break;
+    case 'center': centerOnPage(); break;
+    default: break;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const toolBtn = e.target.closest('[data-tool]');
+  if (toolBtn) { setTool(toolBtn.dataset.tool); toolBtn.blur(); return; }
+
+  const cmdBtn = e.target.closest('[data-cmd]');
+  if (cmdBtn) { runCmd(cmdBtn.dataset.cmd); cmdBtn.blur(); return; }
+
+  const tplBtn = e.target.closest('[data-tpl]');
+  if (tplBtn) { loadTemplate(tplBtn.dataset.tpl); closeLeftIfSmall(); tplBtn.blur(); return; }
+
+  const alignBtn = e.target.closest('[data-align]');
+  if (alignBtn) { alignSel(alignBtn.dataset.align); alignBtn.blur(); return; }
+
+  const pageBtn = e.target.closest('[data-page]');
+  if (pageBtn) {
+    const before = snap();
+    const [w, h] = pageBtn.dataset.page.split('x').map(Number);
+    state.page.w = u(w); state.page.h = u(h);
+    pushUndo(before);
+    fitView(); renderAll();
+    return;
+  }
+
+  /* colour swatch in props */
+  const sw = e.target.closest('[data-color]');
+  if (sw) {
+    const wrap = sw.closest('[data-swatch-for]');
+    if (wrap && state.sel.size) {
+      const prop = wrap.dataset.swatchFor;
+      const before = snap();
+      state.sel.forEach((id) => {
+        const o = byId(id);
+        if (o && prop in o) o[prop] = sw.dataset.color;
+      });
+      pushUndo(before);
+      renderAll();
+    }
+    return;
+  }
+
+  /* click on canvas background clears selection (handled via pointerdown marquee) */
+});
+
+/* page / object property inputs */
+propsEl.addEventListener('focusin', (e) => {
+  if (e.target.matches('[data-prop],[data-page-prop]')) propsBefore = snap();
+});
+propsEl.addEventListener('input', (e) => {
+  const t = e.target;
+
+  if (t.dataset.pageProp) {
+    const k = t.dataset.pageProp;
+    if (k === 'grid') state.grid = t.checked;
+    else if (k === 'snap') state.snap = t.checked;
+    else if (k === 'bg') state.page.bg = t.value;
+    else {
+      const v = parseFloat(t.value);
+      if (!isNaN(v)) state.page[k] = clamp(u(unitToM(v)), 40, 2400);
+    }
+    renderScene(); renderStatus();
+    return;
+  }
+
+  const prop = t.dataset.prop;
+  if (!prop || !state.sel.size) return;
+  const o = byId([...state.sel][0]);
+  if (!o) return;
+  const num = () => { const v = parseFloat(t.value); return isNaN(v) ? null : v; };
+
+  if (prop === 'x') { const v = num(); if (v != null) o.x = u(unitToM(v)); }
+  else if (prop === 'y') { const v = num(); if (v != null) o.y = u(unitToM(v)); }
+  else if (prop === 'w') { const v = num(); if (v != null) o.w = Math.max(MIN_SIZE, u(unitToM(v))); }
+  else if (prop === 'h') { const v = num(); if (v != null) o.h = Math.max(MIN_SIZE, u(unitToM(v))); }
+  else if (prop === 'x1') { const v = num(); if (v != null) { o.w = o.x + o.w - u(unitToM(v)); o.x = u(unitToM(v)); } }
+  else if (prop === 'y1') { const v = num(); if (v != null) { o.h = o.y + o.h - u(unitToM(v)); o.y = u(unitToM(v)); } }
+  else if (prop === 'x2') { const v = num(); if (v != null) o.w = u(unitToM(v)) - o.x; }
+  else if (prop === 'y2') { const v = num(); if (v != null) o.h = u(unitToM(v)) - o.y; }
+  else if (prop === 'rot') { const v = num(); if (v != null) o.rot = clamp(v, -360, 360); }
+  else if (prop === 'fontSize') { const v = num(); if (v != null) { o.fontSize = clamp(v, 6, 120); reflowText(o); } }
+  else if (prop === 'sw') { const v = num(); if (v != null) o.sw = clamp(v, 0.5, 30); }
+  else if (prop === 'rx') { const v = num(); if (v != null) o.rx = clamp(v, 0, 100); }
+  else if (prop === 'text') { o.text = t.value; reflowText(o); }
+  else if (prop === 'label') o.label = t.value;
+  else if (prop === 'fill') o.fill = t.value;
+  else if (prop === 'stroke') o.stroke = t.value;
+  else if (prop === 'bold') o.weight = t.checked ? 700 : 400;
+  else if (prop === 'arrow') o.arrow = t.checked;
+  else if (prop === 'fillnone') o.fill = t.checked ? 'none' : '#ffffff';
+
+  renderScene(); renderStatus();
+});
+propsEl.addEventListener('change', (e) => {
+  if (e.target.matches('[data-prop],[data-page-prop]')) {
+    pushUndo(propsBefore);
+    propsBefore = null;
+    renderProps();
+    renderStatus();
+  }
+});
+
+/* ============================================================
+   Keyboard
+   ============================================================ */
+window.addEventListener('keydown', (e) => {
+  const inField = e.target.matches && e.target.matches('input,textarea,select');
+
+  if (e.key === 'Escape') {
+    if (!$('#helpModal').hidden) { $('#helpModal').hidden = true; return; }
+    if (editing) { cancelInline(); return; }
+    if (state.gesture) {
+      const g = state.gesture;
+      state.gesture = null;
+      state.marquee = null;
+      state.guides = [];
+      if (g.before) restore(g.before);
+      else renderAll();
+      return;
+    }
+    if (state.sel.size) { state.sel.clear(); renderAll(); return; }
+    if (state.tool !== 'select') setTool('select');
+    return;
+  }
+  if (inField) return;
+
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(); return; }
+  if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAll(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveJSON(); return; }
+  if (mod && e.key.toLowerCase() === 'c') { e.preventDefault(); copySel(); return; }
+  if (mod && e.key.toLowerCase() === 'x') { e.preventDefault(); cutSel(); return; }
+  if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClip(); return; }
+  if (mod && e.key === '0') { e.preventDefault(); fitView(); return; }
+  if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); runCmd('grid'); return; }
+
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); return; }
+  if (e.key === '?') { runCmd('help'); return; }
+
+  if (e.key === 'v' || e.key === 'V') return setTool('select');
+  if (e.key === 'r' || e.key === 'R') return setTool('rect');
+  if (e.key === 'c' || e.key === 'C') return setTool('ellipse');
+  if (e.key === 'l' || e.key === 'L') return setTool('line');
+  if (e.key === 't' || e.key === 'T') return setTool('text');
+  if (e.key === 'h' || e.key === 'H') return setTool('hand');
+
+  if (!mod) {
+    if (e.key === '+' || e.key === '=') return zoomStep(1);
+    if (e.key === '-' || e.key === '_') return zoomStep(-1);
+    if (e.key === 'f' || e.key === 'F') return fitView();
+  }
+
+  if (e.code === 'Space' && !state.space) {
+    e.preventDefault();
+    state.space = true;
+    svg.classList.add('grab');
+    return;
+  }
+
+  if (e.key.startsWith('Arrow') && state.sel.size) {
+    e.preventDefault();
+    const step = e.shiftKey ? SNAP : 4;
+    const before = snap();
+    let dx = 0, dy = 0;
+    if (e.key === 'ArrowLeft') dx = -step;
+    if (e.key === 'ArrowRight') dx = step;
+    if (e.key === 'ArrowUp') dy = -step;
+    if (e.key === 'ArrowDown') dy = step;
+    [...state.sel].forEach((id) => { const o = byId(id); if (o) { o.x += dx; o.y += dy; } });
+    pushUndo(before);
+    renderAll();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') { state.space = false; svg.classList.remove('grab'); }
+});
+
+/* ============================================================
+   Init
+   ============================================================ */
+/* small screens: close the library drawer after picking an item/template */
+function closeLeftIfSmall() {
+  try {
+    if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
+      document.body.classList.add('hide-left');
+      const b = $('#btnLeft');
+      if (b) b.classList.remove('active');
+    }
+  } catch (e) { /* no matchMedia */ }
+}
+
+/* responsive drawers: ≤820px props becomes an overlay (hidden by default),
+   ≤640px library becomes an overlay too — canvas always gets the space */
+function setupResponsive() {
+  const pairs = [
+    { q: '(max-width: 820px)', cls: 'hide-right', btn: '#btnRight' },
+    { q: '(max-width: 640px)', cls: 'hide-left', btn: '#btnLeft' },
+  ];
+  pairs.forEach((p) => {
+    try {
+      const mq = window.matchMedia(p.q);
+      const apply = (on) => {
+        document.body.classList.toggle(p.cls, on);
+        const b = $(p.btn);
+        if (b) b.classList.toggle('active', !on);
+      };
+      if (mq.matches) apply(true);
+      const onChange = (e) => apply(e.matches);
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    } catch (e) { /* no matchMedia */ }
+  });
+}
+
+function init() {
+  buildLibrary();
+  bindLibrary();
+  setupResponsive();
+
+  $('#btnUndo').addEventListener('click', undo);
+  $('#btnRedo').addEventListener('click', redo);
+
+  /* display unit: m / ft / in / mm */
+  const unitSel = $('#unitSel');
+  if (unitSel) {
+    unitSel.value = unitLabel();
+    unitSel.addEventListener('change', () => {
+      state.unit = UNITS[unitSel.value] ? unitSel.value : 'm';
+      renderProps();
+      renderScene();
+      renderStatus();
+      toast(`Unit: ${state.unit} / माप इकाई`);
+    });
+  }
+
+  /* dismissible hint */
+  const hint = $('#hintCard');
+  $('#hintClose').addEventListener('click', () => hint.classList.add('gone'));
+  $('#helpFromHint').addEventListener('click', () => runCmd('help'));
+  $('#helpModal').addEventListener('click', (e) => { if (e.target.id === 'helpModal') runCmd('closehelp'); });
+
+  loadTemplate('retail');
+  requestAnimationFrame(() => { fitView(); renderAll(); });
+}
+init();

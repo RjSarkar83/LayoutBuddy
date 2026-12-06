@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LayoutBuddy — Simple 2D Layout Designer</title>
+<meta name="description" content="Free, open-source 2D layout designer for retail shops, floor plans, facades, signage, racks, counters and more. So simple, kids can use it.">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ======================= TOP BAR ======================= -->
+<header id="topbar">
+  <div class="brand">
+    <img class="logo" src="logo.png" alt="LayoutBuddy logo">
+    <span class="bname">LayoutBuddy</span>
+    <span class="btag">2D</span>
+  </div>
+
+  <div class="group tools" role="toolbar" aria-label="Tools">
+    <button class="tbtn active" data-tool="select" title="Select / move (V)">
+      <span class="ic">🖱️</span><span class="tl">Select</span><kbd>V</kbd>
+    </button>
+    <button class="tbtn" data-tool="rect" title="Draw rectangle / room (R)">
+      <span class="ic">▭</span><span class="tl">Box</span><kbd>R</kbd>
+    </button>
+    <button class="tbtn" data-tool="ellipse" title="Draw circle / oval (C)">
+      <span class="ic">◯</span><span class="tl">Circle</span><kbd>C</kbd>
+    </button>
+    <button class="tbtn" data-tool="line" title="Draw line / wall (L)">
+      <span class="ic">╱</span><span class="tl">Wall</span><kbd>L</kbd>
+    </button>
+    <button class="tbtn" data-tool="text" title="Place text (T)">
+      <span class="ic">T</span><span class="tl">Text</span><kbd>T</kbd>
+    </button>
+    <button class="tbtn" data-tool="hand" title="Pan the view (H) — or hold Space">
+      <span class="ic">✋</span><span class="tl">Hand</span><kbd>H</kbd>
+    </button>
+  </div>
+
+  <div class="group">
+    <button class="ibtn" id="btnUndo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="ibtn" id="btnRedo" title="Redo (Ctrl+Shift+Z)">↷</button>
+  </div>
+
+  <div class="group file">
+    <button class="fbtn" data-cmd="open" title="Open a saved project (JSON)">📂 <span>Open</span></button>
+    <button class="fbtn" data-cmd="save" title="Save project (Ctrl+S)">💾 <span>Save</span></button>
+    <button class="fbtn primary" data-cmd="png" title="Export as PNG image">⬇ <span>PNG</span></button>
+    <button class="fbtn" data-cmd="svg" title="Export as SVG vector">⬇ <span>SVG</span></button>
+  </div>
+
+  <div class="group spacer"></div>
+
+  <div class="group view">
+    <select id="unitSel" class="unit-sel" title="Size unit / माप इकाई — metres, feet, inches, millimetres">
+      <option value="m">m</option>
+      <option value="ft">ft</option>
+      <option value="in">in</option>
+      <option value="mm">mm</option>
+    </select>
+    <button class="ibtn toggle active" id="btnLeft" data-cmd="tleft" title="Hide/show library panel — more canvas / लाइब्रेरी पैनल">◧</button>
+    <button class="ibtn toggle active" id="btnRight" data-cmd="tright" title="Hide/show properties panel — more canvas / प्रॉपर्टीज़ पैनल">◨</button>
+    <button class="ibtn toggle active" id="btnGrid" data-cmd="grid" title="Toggle grid (Ctrl+G)">▦</button>
+    <button class="ibtn toggle active" id="btnSnap" data-cmd="snap" title="Toggle snap + smart guides">🧲</button>
+    <button class="ibtn help" data-cmd="help" title="Help (?)">?</button>
+  </div>
+</header>
+
+<!-- ======================= MAIN ======================= -->
+<div id="main">
+
+  <!-- ---------- LEFT: item library ---------- -->
+  <aside id="left">
+    <div class="tpl-block">
+      <div class="side-title">🚀 Templates</div>
+      <div class="tpl-list">
+        <button class="tpl" data-tpl="retail">🛍️ Retail shop</button>
+        <button class="tpl" data-tpl="clothing">👗 Clothing store</button>
+        <button class="tpl" data-tpl="facade">🏬 Shop front</button>
+        <button class="tpl" data-tpl="restaurant">🍽️ Restaurant</button>
+        <button class="tpl" data-tpl="office">💼 Office</button>
+        <button class="tpl" data-tpl="pharmacy">💊 Pharmacy</button>
+        <button class="tpl" data-tpl="grocery">🛒 Grocery</button>
+        <button class="tpl" data-tpl="salon">💈 Salon</button>
+        <button class="tpl" data-tpl="electronics">📱 Electronics</button>
+        <button class="tpl" data-tpl="jewelry">💎 Jewellery</button>
+        <button class="tpl" data-tpl="dieline">✂️ Box dieline</button>
+        <button class="tpl" data-tpl="labelsheet">🏷️ Labels</button>
+        <button class="tpl" data-tpl="giftset">🎁 Gift set</button>
+        <button class="tpl" data-tpl="foodpack">🍕 Food pack</button>
+        <button class="tpl" data-tpl="productline">🧴 Product line</button>
+        <button class="tpl" data-tpl="tourexec">🎬 Store tour</button>
+        <button class="tpl" data-tpl="blank">⬜ Blank page</button>
+      </div>
+    </div>
+    <input id="search" type="search" placeholder="🔍 Search items…" autocomplete="off">
+    <div id="library"></div>
+  </aside>
+
+  <!-- ---------- CENTER: canvas ---------- -->
+  <section id="stage">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+      <g id="world">
+        <rect id="pageRect" x="0" y="0" width="480" height="320" fill="#ffffff"
+              stroke="#cbd5e1" stroke-width="1" vector-effect="non-scaling-stroke"
+              style="filter:drop-shadow(0 3px 14px rgba(15,23,42,.14))"></rect>
+        <g id="gridLayer"></g>
+        <g id="objLayer"></g>
+        <g id="uiLayer"></g>
+      </g>
+    </svg>
+
+    <div id="hintCard">
+      <button id="hintClose" title="Dismiss">×</button>
+      <div class="hint-title">👋 Welcome!</div>
+      <p><b>1.</b> Click or drag an item from the left onto the white page.</p>
+      <p><b>2.</b> Drag to move · corner dots to resize · 🟠 dot to rotate.</p>
+      <p><b>3.</b> Double-click text to edit it. Done? Export ⬇ PNG.</p>
+      <p class="hi">बाएँ से आइटम खींचकर पेज पर छोड़ें — बस इतना आसान!</p>
+      <button class="btn primary wide" id="helpFromHint">Open full help ?</button>
+    </div>
+
+    <div id="badge" hidden></div>
+
+    <!-- floating bottom zoom bar (coords · − % + · Fit · 100%) -->
+    <div id="zoombar" role="toolbar" aria-label="Zoom controls">
+      <span id="stCursor">X 0.00 · Y 0.00 m</span>
+      <span class="zsep"></span>
+      <button class="zbtn" data-cmd="zout" title="Zoom out / ज़ूम आउट (−)">−</button>
+      <span id="zoomLabel">100%</span>
+      <button class="zbtn" data-cmd="zin" title="Zoom in / ज़ूम इन (+)">+</button>
+      <span class="zsep"></span>
+      <button class="zbtn wide" data-cmd="fit" title="Fit page to view (Ctrl+0) / पेज फ़िट">⛶ Fit</button>
+      <button class="zbtn wide" data-cmd="z100" title="Actual size, 100% / असली साइज़">100%</button>
+    </div>
+
+    <!-- inline text editor MUST live inside #stage: its left/top are stage-relative -->
+    <input id="inlineEdit" type="text" hidden spellcheck="false">
+  </section>
+
+  <!-- ---------- RIGHT: properties ---------- -->
+  <aside id="right">
+    <div id="props"></div>
+    <div class="p-head" id="layersHead">Layers / लेयर्स <span id="layerCount">0</span></div>
+    <div id="layerList"></div>
+  </aside>
+</div>
+
+<!-- ======================= STATUS BAR ======================= -->
+<footer id="statusbar">
+  <span id="stSel">Nothing selected</span>
+  <span class="grow"></span>
+  <span class="tip" id="stTip">Wheel = zoom · Space+drag = pan · Pink line = smart align · Esc = cancel</span>
+</footer>
+
+<!-- ======================= OVERLAYS ======================= -->
+<div id="toast" role="status"></div>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<div id="helpModal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-cmd="closehelp" title="Close">×</button>
+    <h2><img class="hlogo" src="logo.png" alt="">LayoutBuddy — Quick Help</h2>
+
+    <div class="help-cols">
+      <div>
+        <h3>How to use</h3>
+        <ol>
+          <li><b>Pick an item</b> — click it in the left list (drops in the middle), or <b>drag</b> it exactly where you want.</li>
+          <li><b>Move</b> by dragging. <b>Resize</b> with the white corner dots. <b>Rotate</b> with the orange dot on top.</li>
+          <li><b>Edit text</b> — double-click any text or sign. More options appear on the right panel.</li>
+          <li><b>Undo</b> any mistake with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. When happy — export <b>⬇ PNG</b> or <b>⬇ SVG</b>.</li>
+          <li><b>Smart guides</b> — drag near another object's edge and a pink line snaps it into perfect alignment. ◧ ◨ buttons (top-right) hide side panels for a full-width canvas.</li>
+          <li><b>Sizes in your unit</b> — pick <b>m / ft / in / mm</b> from the top bar; every position, size and label follows.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>हिंदी में</h3>
+        <ol>
+          <li><b>आइटम चुनें</b> — बाएँ सूची में क्लिक करें या खींचकर पेज पर छोड़ें।</li>
+          <li><b>खींचकर</b> जगह बदलें · कोने के सफ़ेद बिंदुओं से <b>साइज़</b> · ऊपर के नारंगी बिंदु से <b>घुमाएँ</b>।</li>
+          <li>किसी भी टेक्स्ट पर <b>डबल-क्लिक</b> करके बदलें। दाएँ पैनल में और भी विकल्प हैं।</li>
+          <li>ग़लती हो तो <kbd>Ctrl</kbd>+<kbd>Z</kbd> दबाएँ। पसंद आने पर <b>⬇ PNG</b> में सेव करें।</li>
+          <li><b>स्मार्ट गाइड</b> — किसी ऑब्जेक्ट के किनारे के पास खींचें, गुलाबी लाइन बिल्कुल एलाइन कर देगी। ◧ ◨ बटन साइड पैनल छुपाकर कैनवास बड़ा करते हैं।</li>
+          <li><b>अपनी इकाई में साइज़</b> — ऊपर से <b>m / ft / in / mm</b> चुनें; पोज़िशन, साइज़ और लेबल सब उसी में दिखेंगे।</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>⌨️ Shortcuts</h3>
+    <table class="keys">
+      <tr><td><kbd>V</kbd> <kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>T</kbd> <kbd>H</kbd></td><td>Select · Box · Circle · Wall · Text · Hand</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Undo / Redo</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> / <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Copy / Paste / Duplicate</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select all</td></tr>
+      <tr><td><kbd>Del</kbd> / <kbd>Arrows</kbd></td><td>Delete / nudge (hold <kbd>Shift</kbd> = big step)</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Save project / fit page</td></tr>
+      <tr><td><kbd>+</kbd> / <kbd>-</kbd> / <kbd>F</kbd></td><td>Zoom in / zoom out / fit page (bottom bar)</td></tr>
+      <tr><td><kbd>◧</kbd> <kbd>◨</kbd> (top bar)</td><td>Hide side panels — full-width canvas</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Cancel drawing / deselect</td></tr>
+      <tr><td>Mouse wheel / <kbd>Space</kbd>+drag</td><td>Zoom / pan</td></tr>
+      <tr><td>Two fingers (touch)</td><td>Pinch to zoom · drag to pan</td></tr>
+      <tr><td><kbd>m</kbd> <kbd>ft</kbd> <kbd>in</kbd> <kbd>mm</kbd> (top bar)</td><td>Size unit — metres · feet · inches · mm</td></tr>
+      <tr><td>Hold <kbd>Shift</kbd> while drawing</td><td>Straight lines &amp; squares</td></tr>
+    </table>
+
+    <button class="btn primary wide" data-cmd="closehelp">Got it! 👍 / समझ गया!</button>
+  </div>
+</div>
+
+<script src="js/assets.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
