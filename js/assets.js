@@ -1803,6 +1803,103 @@ function buildTemplate(kind) {
     return { page, objects, name: 'Product Lineup' };
   }
 
+  if (kind === 'recce') {
+    /* Site survey sheet: dimensioned front elevation + filled measurement
+       table + checklist. All values are self-consistent (accurate):
+       6000 = 800 pier + 3500 shutter + 500 pier + 1200 glass;
+       clear height 3400 = total 4000 − fascia 600. */
+    const page = { w: U(12), h: U(9), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const EX = 0.95, EY = 1.75;                 /* elevation origin (m) */
+    const objects = [
+      /* ---- header ---- */
+      Box(0, 0, 12, 0.95, '#0f172a', '#0f172a'),
+      Txt('SITE RECCE — SHOP FRONT MEASUREMENT', 0.4, 0.2, 18, { fill: '#ffffff', weight: 800 }),
+      Txt('Accurate tape survey · sizes in mm · site visit par fill karein', 0.4, 0.6, 9.5, { fill: '#94a3b8' }),
+      Txt('SHEET 01/01', 10.4, 0.28, 8.5, { fill: '#fde68a', weight: 700 }),
+      Txt('RECCE ID: ______', 10.4, 0.56, 7, { fill: '#94a3b8' }),
+      Box(0, 0.95, 12, 0.08, '#6366f1', '#6366f1'),
+      /* ---- front elevation ---- */
+      Txt('FRONT ELEVATION — measured (mm)', 0.4, 1.15, 10, { fill: '#4338ca', weight: 700 }),
+      Box(EX, EY, 6, 4, '#f8fafc', '#334155'),
+      A('fascia', EX, EY, 6, 0.6, { label: 'SHOP NAME' }),
+      Box(EX, EY + 0.6, 0.8, 3.4, '#e2e8f0', '#94a3b8'),
+      Box(EX + 4.3, EY + 0.6, 0.5, 3.4, '#e2e8f0', '#94a3b8'),
+      A('shutter', EX + 0.8, EY + 1.2, 3.5, 2.8),
+      A('glazing', EX + 4.8, EY + 2, 1.2, 2),
+      Box(0.6, EY + 4, 6.7, 0.06, '#334155', '#334155'),
+      Txt('GROUND LEVEL', 5.7, EY + 4.14, 8, { fill: '#64748b', weight: 700 }),
+      Txt('SHUTTER 3500×2800', 2.45, EY + 0.72, 8, { fill: '#475569', weight: 700 }),
+      Txt('GLASS', 6.04, EY + 2.85, 8, { fill: '#4338ca', weight: 700 }),
+      /* ---- dimension lines — accurate mm (rot -90 = vertical) ---- */
+      A('dimension', EX - 0.1, EY + 4.45, 6.2, 0.6, { label: '6000 mm' }),
+      A('dimension', EX + 0.8, EY + 5.15, 3.5, 0.6, { label: '3500 mm' }),
+      A('dimension', EX + 4.8, EY + 5.15, 1.2, 0.6, { label: '1200 mm' }),
+      A('dimension', EX + 4.7, EY + 1.7, 4, 0.6, { label: '4000 mm', rot: -90 }),
+      A('dimension', EX + 4.4, EY + 2, 3.4, 0.6, { label: '3400 mm', rot: -90 }),
+      A('dimension', EX - 0.75, EY, 0.6, 0.6, { label: '600 mm', rot: -90 }),
+      A('dimension', EX - 1, EY + 2.3, 2.8, 0.6, { label: '2800 mm', rot: -90 }),
+      /* ---- measurement table (values match the drawing exactly) ---- */
+      Box(8.15, 1.75, 3.45, 4.3, '#ffffff', '#e2e8f0', 8),
+      Box(8.15, 1.75, 3.45, 0.42, '#0f172a', '#0f172a', 8),
+      Box(8.15, 2.05, 3.45, 0.12, '#0f172a', '#0f172a'),
+      Txt('MEASUREMENT TABLE', 8.3, 1.86, 10, { fill: '#ffffff', weight: 700 }),
+      Txt('PARAMETER', 8.3, 2.26, 7.5, { fill: '#64748b', weight: 700 }),
+      Txt('SIZE', 10.0, 2.26, 7.5, { fill: '#64748b', weight: 700 }),
+      Txt('UNIT', 11.25, 2.26, 7.5, { fill: '#64748b', weight: 700 }),
+      ...[
+        ['Overall width', '6000', 'mm'],
+        ['Fascia height', '600', 'mm'],
+        ['Total height', '4000', 'mm'],
+        ['Clear height', '3400', 'mm'],
+        ['Shutter W×H', '3500×2800', 'mm'],
+        ['Glass W×H', '1200×2000', 'mm'],
+        ['Pier widths', '800 / 500', 'mm'],
+        ['Sign area', '6000×600', 'mm'],
+      ].flatMap((r, i) => {
+        const y = 2.62 + i * 0.42;
+        return [
+          Txt(r[0], 8.3, y, 8.5, { fill: '#334155' }),
+          Txt(r[1], 10.0, y, 8.5, { fill: '#4338ca', weight: 700 }),
+          Txt(r[2], 11.25, y, 8.5, { fill: '#64748b' }),
+          Box(8.3, y + 0.34, 3.05, 0.02, '#e2e8f0', '#e2e8f0'),
+        ];
+      }),
+      /* ---- site photos card ---- */
+      Box(8.15, 6.3, 3.45, 1.1, '#ffffff', '#e2e8f0', 8),
+      Txt('SITE PHOTOS', 8.35, 6.46, 9, { fill: '#4338ca', weight: 700 }),
+      Txt('Front: ____   Left: ____', 8.35, 6.76, 8, { fill: '#334155' }),
+      Txt('Right: ____  Close-up: ____', 8.35, 7.0, 8, { fill: '#334155' }),
+      /* ---- recce checklist ---- */
+      Box(0.4, 7.55, 5.9, 1.32, '#ffffff', '#e2e8f0', 8),
+      Txt('RECCE CHECKLIST / साइट माप-चेक', 0.6, 7.7, 9.5, { fill: '#4338ca', weight: 700 }),
+      ...[
+        ['Overall W×H taped', 'Photos F/L/R/close'],
+        ['Fascia height taped', 'Neighbour gap noted'],
+        ['Shutter W×H noted', 'Step / ground level'],
+        ['Power point 220V', 'Client sign-off'],
+      ].flatMap((pair, i) => {
+        const y = 7.98 + i * 0.21;
+        return [
+          Box(0.65, y + 0.02, 0.15, 0.15, '#ffffff', '#475569'),
+          Txt(pair[0], 0.91, y, 8, { fill: '#334155' }),
+          Box(3.4, y + 0.02, 0.15, 0.15, '#ffffff', '#475569'),
+          Txt(pair[1], 3.66, y, 8, { fill: '#334155' }),
+        ];
+      }),
+      /* ---- notes ---- */
+      Box(6.6, 7.55, 5.0, 1.32, '#ffffff', '#e2e8f0', 8),
+      Txt('NOTES / OBSERVATIONS', 6.8, 7.7, 9.5, { fill: '#4338ca', weight: 700 }),
+      Box(6.85, 8.1, 4.5, 0.025, '#cbd5e1', '#cbd5e1'),
+      Box(6.85, 8.42, 4.5, 0.025, '#cbd5e1', '#cbd5e1'),
+      Txt('Recce by: ________  Date: ______', 6.85, 8.56, 8, { fill: '#64748b' }),
+    ];
+    return { page, objects, name: 'Site Recce — Shop Front Survey' };
+  }
+
   if (kind === 'tourexec') {
     const page = { w: U(40), h: U(22.5), bg: '#f1f5f9' };
     const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
@@ -1997,6 +2094,7 @@ const TEMPLATES = [
   { id: 'giftset', name: 'Gift Packaging Set', desc: 'Gift box, bag, mug, bottle' },
   { id: 'foodpack', name: 'Food To-Go Set', desc: 'Pizza box, meal box, cup, pouch' },
   { id: 'productline', name: 'Product Lineup', desc: 'Bottle, can, cup, jar, tube, carton' },
+  { id: 'recce', name: 'Recce / Site Survey', desc: 'Dimensioned front elevation + measurement table + checklist' },
   { id: 'tourexec', name: 'Store Tour (Design → Execution)', desc: 'Pitch board: Affinity design to installed mockup' },
   { id: 'blank', name: 'Blank Canvas', desc: 'Start from an empty 12×8 m page' },
 ];

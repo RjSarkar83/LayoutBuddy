@@ -23,7 +23,7 @@ Design clean, beautiful 2D layouts straight in your browser: floor plans, retail
 | 📦 **Packaging & dielines** | Tuck-end carton dielines with fold/glue guides, mailer boxes, gift & pizza boxes, sleeves, pouches, sachets, paper bags, bottles, cans, cups, jars, tubes, mugs, meal boxes, labels, sticker sheets, books, tees… |
 | 🎬 **Mockup & Store Tour** | Design-window (Affinity-style), approved-artwork stamp, print & material roll, installed storefront, **sign board, ACP cladding, standee, arch gate** mockups — plus a ready **Store Tour: Design → Execution** pitch-board template (every mockup layer exploded into separate editable objects) and a standalone [`store-tour-deck.html`](store-tour-deck.html) presentation. |
 | 🗂 **Layers panel** | Right panel me har object alag layer: click = select, double-click name = rename, 👁 hide/show, ▲▼ order — Affinity-style list, canvas aur export dono me hidden chhup jata hai. |
-| 🚀 **17 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Store Tour (Design→Execution)**, Blank. |
+| 🚀 **18 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Recce / Site Survey** (dimensioned elevation + measurement table), **Store Tour (Design→Execution)**, Blank. |
 | ✍️ **Edit text inline** | Double-click any text or sign label and type. Hindi, English — anything. |
 | 📐 **Real-world units** | Pick **m · ft · in · mm** from the top bar — every position, size, badge, dimension line and label switches instantly. Adaptive professional grid (0.25 / 0.5 / 2 m tiers + centre cross) with 0.5 m snap keeps layouts clean. |
 | ↔️ **Align & arrange** | Smart guides — drag near another object and a pink line snaps it into perfect alignment. Left/centre/right/top/middle/bottom align (1 object → aligns to page), layer order, centre-on-page. |
@@ -84,7 +84,7 @@ server {
 }
 ```
 
-Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = **poora open-source 2D layout software**: editor, 105+ items, 17 templates, PNG/SVG/JSON exports — fully editable SVG output jo Illustrator / Inkscape / Affinity me khulta hai. MIT ✅
+Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = **poora open-source 2D layout software**: editor, 105+ items, 18 templates, PNG/SVG/JSON exports — fully editable SVG output jo Illustrator / Inkscape / Affinity me khulta hai. MIT ✅
 
 ---
 
@@ -143,7 +143,7 @@ layoutbuddy/
 ├── css/
 │   └── style.css         # UI styles
 ├── js/
-│   ├── assets.js         # item library (105+ SVG drawings) + 17 templates
+│   ├── assets.js         # item library (105+ SVG drawings) + 18 templates
 │   └── app.js            # editor: canvas, tools, undo, export
 ├── LICENSE               # MIT
 └── README.md
