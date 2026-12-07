@@ -55,9 +55,11 @@ const CATS = [
   { id: 'counters', name: 'Counters', icon: '🧾' },
   { id: 'islands', name: 'Islands & Displays', icon: '🏝️' },
   { id: 'furniture', name: 'Furniture', icon: '🪑' },
+  { id: 'mobile', name: 'Mobile & Electronics', icon: '📱' },
   { id: 'facade', name: 'Facade & Front', icon: '🏬' },
   { id: 'signage', name: 'Signage', icon: '🪧' },
   { id: 'ads', name: 'Advertising & Branding', icon: '📣' },
+  { id: 'construction', name: 'Construction & Site', icon: '🏗️' },
   { id: 'pack', name: 'Packaging & Products', icon: '📦' },
   { id: 'decor', name: 'Decor & Fixtures', icon: '🪴' },
   { id: 'fab', name: 'Fabrication & Planning', icon: '📐' },
@@ -1459,6 +1461,771 @@ const ASSETS = [
       return s;
     },
   },
+  /* ============================================================
+     r24 BULK ADD — construction · mobile store · sign types ·
+     interior furniture · branding · decor fixtures (57 items)
+     ============================================================ */
+
+  /* ---------------- Construction & Site ---------------- */
+  {
+    id: 'brickwall', name: 'Brick Wall Course', cat: 'construction', kw: 'brick wall course eent ईंट masonry', w: 80, h: 30,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#e7c9a9', s: '#92400e', sw: 1.6 });
+      const rows = 3, rh = h / rows;
+      for (let r = 1; r < rows; r++) s += L(0, r * rh, w, r * rh, { s: '#b45309', sw: 1.2 });
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) ? w / 8 : 0;
+        for (let x = off; x < w; x += w / 4) s += L(x, r * rh, x, (r + 1) * rh, { s: '#b45309', sw: 1.1 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'block', name: 'Concrete Block', cat: 'construction', kw: 'concrete block cmu hollow brick', w: 40, h: 20,
+    draw: (w, h) => R(0, 0, w, h, { f: '#e2e8f0', s: INK, sw: 1.6 }) +
+      R(w * 0.15, h * 0.2, w * 0.28, h * 0.6, { f: PAPER, s: MID, sw: 1.2 }) +
+      R(w * 0.57, h * 0.2, w * 0.28, h * 0.6, { f: PAPER, s: MID, sw: 1.2 }),
+  },
+  {
+    id: 'cementbag', name: 'Cement Bag', cat: 'construction', kw: 'cement bag opc material', w: 34, h: 44,
+    draw: (w, h, label) => {
+      let s = P(`M5,${f(h - 2)} L3,${f(h * 0.22)} Q3,2 ${f(w / 2)},2 Q${f(w - 3)},2 ${f(w - 3)},${f(h * 0.22)} L${f(w - 5)},${f(h - 2)} Z`, { f: '#f1f5f9', s: INK, sw: 1.7, join: 'round' });
+      s += L(4, h * 0.34, w - 4, h * 0.34, { s: SOFT, sw: 1.2 });
+      s += lbl(w / 2, h * 0.55, label || 'CEMENT', Math.max(7, w * 0.26), '#334155', w - 8);
+      s += L(w / 2, h * 0.1, w / 2, h * 0.22, { s: MID, sw: 1.2 });
+      return s;
+    },
+  },
+  {
+    id: 'sandpile', name: 'Sand Pile', cat: 'construction', kw: 'sand pile material mtra रेत', w: 60, h: 34,
+    draw: (w, h) => {
+      let s = P(`M2,${f(h - 2)} Q${f(w * 0.25)},${f(h * 0.1)} ${f(w / 2)},${f(h * 0.12)} Q${f(w * 0.78)},${f(h * 0.1)} ${f(w - 2)},${f(h - 2)} Z`, { f: '#fde68a', s: '#b45309', sw: 1.7, join: 'round' });
+      [[0.3, 0.6], [0.5, 0.45], [0.68, 0.62], [0.42, 0.75], [0.6, 0.78]].forEach(([px, py]) => {
+        s += Ci(w * px, h * py, 1.6, { f: '#f59e0b', s: '#b45309', sw: 0.8 });
+      });
+      return s;
+    },
+  },
+  {
+    id: 'rebar', name: 'Rebar Bundle', cat: 'construction', kw: 'rebar steel reinforcement bars saria', w: 44, h: 30,
+    draw: (w, h) => {
+      let s = '';
+      const r = Math.min(h * 0.22, w * 0.12);
+      [[0.25, 0.3], [0.5, 0.26], [0.75, 0.3], [0.32, 0.68], [0.58, 0.7], [0.82, 0.66]].forEach(([px, py]) => {
+        s += Ci(w * px, h * py, r, { f: '#fca5a5', s: '#b91c1c', sw: 1.4 });
+        s += Ci(w * px, h * py, r * 0.4, { f: 'none', s: '#b91c1c', sw: 1 });
+      });
+      s += L(w * 0.1, h * 0.5, w * 0.92, h * 0.48, { s: '#7f1d1d', sw: 1.6, dash: '5 3' });
+      return s;
+    },
+  },
+  {
+    id: 'scaffold', name: 'Scaffold Frame', cat: 'construction', kw: 'scaffold staging frame site', w: 70, h: 90, view: 'elev',
+    draw: (w, h) => {
+      let s = '';
+      const m = 6;
+      s += L(m, 4, m, h - 4, { s: '#94a3b8', sw: 2.4 });
+      s += L(w - m, 4, w - m, h - 4, { s: '#94a3b8', sw: 2.4 });
+      const rows = Math.max(3, Math.round(h / 26));
+      for (let i = 0; i <= rows; i++) {
+        const y = 4 + (h - 8) * (i / rows);
+        s += L(m, y, w - m, y, { s: '#64748b', sw: 1.8 });
+        if (i < rows) {
+          const y2 = 4 + (h - 8) * ((i + 1) / rows);
+          s += i % 2 ? L(m, y, w - m, y2, { s: '#cbd5e1', sw: 1.2 }) : L(w - m, y, m, y2, { s: '#cbd5e1', sw: 1.2 });
+        }
+      }
+      s += R(2, h - 6, 10, 4, { f: '#e2e8f0', s: '#64748b', sw: 1.2 });
+      s += R(w - 12, h - 6, 10, 4, { f: '#e2e8f0', s: '#64748b', sw: 1.2 });
+      return s;
+    },
+  },
+  {
+    id: 'ladder', name: 'Ladder', cat: 'construction', kw: 'ladder seedhi सीढ़ी stairs access', w: 30, h: 90, view: 'elev',
+    draw: (w, h) => {
+      let s = '';
+      s += L(5, 2, 5, h - 2, { s: '#94a3b8', sw: 2.6 });
+      s += L(w - 5, 2, w - 5, h - 2, { s: '#94a3b8', sw: 2.6 });
+      const n = Math.max(4, Math.round(h / 16));
+      for (let i = 1; i < n; i++) {
+        const y = 2 + (h - 4) * (i / n);
+        s += L(5, y, w - 5, y, { s: '#64748b', sw: 2 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'barrier', name: 'Site Barrier', cat: 'construction', kw: 'barrier barricade caution site road', w: 80, h: 40, view: 'elev',
+    draw: (w, h) => {
+      let s = P(`M10,${f(h - 2)} L${f(w * 0.3)},6 M${f(w * 0.3)},${f(h - 2)} L10,6`, { s: '#94a3b8', sw: 2.4 });
+      s += P(`M${f(w - 10)},${f(h - 2)} L${f(w * 0.7)},6 M${f(w * 0.7)},${f(h - 2)} L${f(w - 10)},6`, { s: '#94a3b8', sw: 2.4 });
+      const bh = h * 0.3;
+      s += R(4, h * 0.28, w - 8, bh, { f: '#fef3c7', s: '#b45309', sw: 1.8 });
+      const n = Math.max(3, Math.round(w / 18));
+      for (let i = 0; i < n; i += 2) {
+        const x = 4 + (w - 8) * (i / n);
+        s += P(`M${f(x)},${f(h * 0.28 + bh)} L${f(x + (w - 8) / n)},${f(h * 0.28)}`, { s: '#f59e0b', sw: 4 });
+      }
+      s += R(4, h * 0.28, w - 8, bh, { f: 'none', s: '#b45309', sw: 1.8 });
+      return s;
+    },
+  },
+  {
+    id: 'cone', name: 'Traffic Cone', cat: 'construction', kw: 'cone safety warning site', w: 26, h: 34, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, h - 6, w - 4, 5, { f: '#fed7aa', s: '#c2410c', sw: 1.5, rx: 2 });
+      s += P(`M${f(w / 2)},3 L${f(w - 5)},${f(h - 6)} L5,${f(h - 6)} Z`, { f: '#f97316', s: '#c2410c', sw: 1.6, join: 'round' });
+      s += P(`M${f(w * 0.34)},${f(h * 0.42)} L${f(w * 0.66)},${f(h * 0.42)} L${f(w * 0.72)},${f(h * 0.6)} L${f(w * 0.28)},${f(h * 0.6)} Z`, { f: PAPER, s: '#c2410c', sw: 1 });
+      return s;
+    },
+  },
+  {
+    id: 'mixer', name: 'Concrete Mixer', cat: 'construction', kw: 'mixer concrete machine site drum', w: 70, h: 56, view: 'elev',
+    draw: (w, h) => {
+      let s = '';
+      const cx = w * 0.46, cy = h * 0.4, r = Math.min(w, h) * 0.3;
+      s += Ci(cx, cy, r, { f: '#e2e8f0', s: '#475569', sw: 2.2 });
+      s += P(`M${f(cx - r * 0.7)},${f(cy + r * 0.5)} A${f(r)},${f(r)} 0 0 1 ${f(cx + r * 0.7)},${f(cy - r * 0.4)}`, { s: '#64748b', sw: 1.6 });
+      s += P(`M${f(cx + r * 0.5)},${f(cy - r * 0.6)} L${f(w - 6)},${f(cy - r * 0.9)} L${f(w - 8)},${f(cy - r * 0.2)} Z`, { f: '#f59e0b', s: '#b45309', sw: 1.6, join: 'round' });
+      s += P(`M${f(cx - r)},${f(cy + r * 0.6)} L8,${f(h - 12)} L${f(w - 14)},${f(h - 12)}`, { s: '#475569', sw: 2.4, join: 'round' });
+      s += Ci(14, h - 7, 5.5, { f: '#334155', s: '#0f172a', sw: 1.6 });
+      s += Ci(w - 20, h - 7, 5.5, { f: '#334155', s: '#0f172a', sw: 1.6 });
+      return s;
+    },
+  },
+  {
+    id: 'kerb', name: 'Kerb / Paver Strip', cat: 'construction', kw: 'kerb paver block paving stone', w: 80, h: 22,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#cbd5e1', s: '#64748b', sw: 1.6 });
+      const cols = Math.max(4, Math.round(w / 16));
+      for (let i = 1; i < cols; i++) s += L((w / cols) * i, 0, (w / cols) * i, h, { s: '#94a3b8', sw: 1.2 });
+      s += L(0, h / 2, w, h / 2, { s: '#94a3b8', sw: 1.1, dash: '6 4' });
+      return s;
+    },
+  },
+  {
+    id: 'glasssheet', name: 'Glass Sheet', cat: 'construction', kw: 'glass sheet panel material finishing', w: 56, h: 40,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#e0f2fe', s: '#0284c7', sw: 1.8, rx: 2 });
+      s += P(`M${f(w * 0.14)},${f(h - 6)} L${f(w * 0.44)},6 M${f(w * 0.44)},${f(h - 6)} L${f(w * 0.7)},6`, { s: '#7dd3fc', sw: 3 });
+      s += R(2, 2, w - 4, h - 4, { f: 'none', s: '#bae6fd', sw: 1 });
+      return s;
+    },
+  },
+  {
+    id: 'toolbox', name: 'Tool Box', cat: 'construction', kw: 'toolbox tools site maintenance', w: 50, h: 30, view: 'elev',
+    draw: (w, h) => {
+      let s = P(`M${f(w * 0.34)},6 Q${f(w / 2)},-2 ${f(w * 0.66)},6`, { s: '#64748b', sw: 2.2 });
+      s += R(3, 8, w - 6, h - 11, { f: '#f59e0b', s: '#9a3412', sw: 1.8, rx: 2 });
+      s += L(3, h * 0.44, w - 3, h * 0.44, { s: '#9a3412', sw: 1.4 });
+      s += R(w / 2 - 5, h * 0.36, 10, 7, { f: '#fef3c7', s: '#9a3412', sw: 1.3, rx: 1.5 });
+      return s;
+    },
+  },
+
+  /* ---------------- Mobile & Electronics Store ---------------- */
+  {
+    id: 'phonedisplay', name: 'Phone Display Stand', cat: 'mobile', kw: 'phone mobile display stand smartphone', w: 34, h: 48, view: 'elev',
+    draw: (w, h, label) => {
+      let s = P(`M${f(w * 0.5)},${f(h * 0.62)} L${f(w * 0.5)},${f(h - 8)}`, { s: '#94a3b8', sw: 2.4 });
+      s += R(w * 0.2, h - 8, w * 0.6, 6, { f: '#e2e8f0', s: '#64748b', sw: 1.5, rx: 2 });
+      s += R(w * 0.18, 3, w * 0.64, h * 0.6, { f: '#0f172b', s: '#334155', sw: 2, rx: 4 });
+      s += R(w * 0.24, h * 0.1, w * 0.52, h * 0.44, { f: '#38bdf8', s: 'none', sw: 0, rx: 2 });
+      s += L(w * 0.4, h * 0.56, w * 0.6, h * 0.56, { s: '#94a3b8', sw: 1.4 });
+      if (label) s += lbl(w / 2, h * 0.3, label, Math.max(6, w * 0.2), '#e0f2fe', w * 0.5);
+      return s;
+    },
+  },
+  {
+    id: 'pegboard', name: 'Accessory Pegboard', cat: 'mobile', kw: 'pegboard accessories wall hooks phone cases', w: 90, h: 70, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#f8fafc', s: INK, sw: 1.8, rx: 3 });
+      const gx = Math.max(6, w / 14), gy = Math.max(6, h / 10);
+      for (let x = gx; x < w; x += gx) for (let y = gy; y < h; y += gy) s += Ci(x, y, 0.9, { f: SOFT, s: SOFT, sw: 0.6 });
+      [[0.18, 0.2], [0.46, 0.16], [0.74, 0.22]].forEach(([px, py], i) => {
+        const cw = w * 0.18, ch = h * 0.34;
+        s += R(w * px, h * py, cw, ch, { f: ['#dbeafe', '#fce7f3', '#dcfce7'][i], s: '#475569', sw: 1.4, rx: 3 });
+        s += L(w * px + cw / 2, h * py - 4, w * px + cw / 2, h * py, { s: '#64748b', sw: 1.4 });
+      });
+      s += R(w * 0.14, h * 0.66, w * 0.72, h * 0.2, { f: '#eef2ff', s: '#6366f1', sw: 1.4, rx: 3 });
+      s += lbl(w / 2, h * 0.76, label || 'ACCESSORIES', Math.max(7, h * 0.12), '#4338ca', w * 0.66);
+      return s;
+    },
+  },
+  {
+    id: 'accessoryrack', name: 'Accessory Spinner', cat: 'mobile', kw: 'spinner rack accessories floor stand cases', w: 44, h: 44,
+    draw: (w, h) => {
+      const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 2;
+      let s = Ci(cx, cy, r, { f: '#f8fafc', s: INK, sw: 1.8 });
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI / 2) * i;
+        s += L(cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r, { s: MID, sw: 1.3 });
+      }
+      s += Ci(cx, cy, r * 0.28, { f: '#e0f2fe', s: '#0284c7', sw: 1.5 });
+      [[0.5, 0.25], [0.75, 0.5], [0.5, 0.75], [0.25, 0.5]].forEach(([px, py]) => {
+        s += R(w * px - 4, h * py - 5, 8, 10, { f: '#fce7f3', s: '#be185d', sw: 1.2, rx: 1.5 });
+      });
+      return s;
+    },
+  },
+  {
+    id: 'chargingcounter', name: 'Charging Counter', cat: 'mobile', kw: 'charging counter phones cable display', w: 90, h: 34,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#e2e8f0', s: INK, sw: 1.8, rx: 3 });
+      s += R(3, 3, w - 6, h - 6, { f: '#f8fafc', s: SOFT, sw: 1 });
+      const n = Math.max(3, Math.floor((w - 12) / 16));
+      for (let i = 0; i < n; i++) {
+        const x = 8 + i * ((w - 16) / n);
+        s += R(x, h * 0.24, 10, h * 0.5, { f: '#0f172b', s: '#334155', sw: 1.4, rx: 1.5 });
+        s += P(`M${f(x + 5)},${f(h * 0.74)} Q${f(x + 9)},${f(h * 0.9)} ${f(x + 13)},${f(h * 0.66)}`, { s: '#64748b', sw: 1.2 });
+        s += L(x + 3, h * 0.34, x + 7, h * 0.34, { s: '#38bdf8', sw: 1.2 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'repairbench', name: 'Repair Bench', cat: 'mobile', kw: 'repair bench service tools screen fix', w: 96, h: 44, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, h * 0.42, w - 4, h * 0.16, { f: '#cbd5e1', s: INK, sw: 1.7 });
+      s += R(6, h * 0.58, w * 0.3, h * 0.36, { f: '#e2e8f0', s: INK, sw: 1.5 });
+      s += R(6 + w * 0.02, h * 0.64, w * 0.26, h * 0.1, { f: PAPER, s: MID, sw: 1.1 });
+      s += R(6 + w * 0.02, h * 0.78, w * 0.26, h * 0.1, { f: PAPER, s: MID, sw: 1.1 });
+      s += R(w - 34, h * 0.58, 28, h * 0.36, { f: '#e2e8f0', s: INK, sw: 1.5 });
+      /* phone under lamp + tools */
+      s += R(w * 0.44, h * 0.2, 16, h * 0.22, { f: '#0f172b', s: '#334155', sw: 1.5, rx: 2 });
+      s += L(w * 0.6, h * 0.1, w * 0.66, h * 0.4, { s: '#f59e0b', sw: 2.2 });
+      s += Ci(w * 0.67, h * 0.08, 3.5, { f: '#fef3c7', s: '#f59e0b', sw: 1.3 });
+      s += L(w * 0.16, h * 0.3, w * 0.26, h * 0.4, { s: '#64748b', sw: 2.2, cap: 'round' });
+      s += L(w * 0.3, h * 0.34, w * 0.36, h * 0.4, { s: '#64748b', sw: 2.2, cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'simkiosk', name: 'SIM / Recharge Kiosk', cat: 'mobile', kw: 'sim kiosk recharge counter small booth', w: 54, h: 44,
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#eef2ff', s: '#4f46e5', sw: 1.9, rx: 5 });
+      s += R(5, 5, w - 10, h - 10, { f: PAPER, s: '#a5b4fc', sw: 1.1, rx: 3 });
+      s += lbl(w / 2, h * 0.4, label || 'SIM · RECHARGE', Math.max(7, h * 0.16), '#4338ca', w - 14);
+      s += R(w * 0.24, h * 0.56, w * 0.52, h * 0.24, { f: '#e0f2fe', s: '#0284c7', sw: 1.3, rx: 2 });
+      return s;
+    },
+  },
+  {
+    id: 'tvwall', name: 'TV Display Wall', cat: 'mobile', kw: 'tv wall screens electronics display led', w: 110, h: 66, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#f1f5f9', s: INK, sw: 1.8 });
+      const cols = 3, rows = 2, pad = 5;
+      const tw = (w - pad * (cols + 1)) / cols, th = (h - pad * (rows + 1)) / rows;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const x = pad + c * (tw + pad), y = pad + r * (th + pad);
+        s += R(x, y, tw, th, { f: '#0f172b', s: '#334155', sw: 1.6, rx: 2 });
+        s += R(x + 2, y + 2, tw - 4, th - 4, { f: r === 0 && c === 1 ? '#38bdf8' : '#1e293b', s: 'none', sw: 0, rx: 1 });
+      }
+      if (label) s += lbl(w / 2, h - 1, label, Math.max(7, h * 0.1), '#475569', w - 10);
+      return s;
+    },
+  },
+  {
+    id: 'laptopshelf', name: 'Laptop Shelf', cat: 'mobile', kw: 'laptop shelf display electronics mac', w: 90, h: 40, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, h * 0.72, w - 4, h * 0.2, { f: '#e2e8f0', s: INK, sw: 1.7 });
+      const n = Math.max(2, Math.floor((w - 12) / 30));
+      for (let i = 0; i < n; i++) {
+        const x = 8 + i * ((w - 16) / n);
+        const lw = Math.min(26, (w - 16) / n - 4);
+        s += P(`M${f(x)},${f(h * 0.72)} L${f(x + 3)},${f(h * 0.22)} L${f(x + lw - 3)},${f(h * 0.22)} L${f(x + lw)},${f(h * 0.72)} Z`, { f: '#f8fafc', s: '#475569', sw: 1.6, join: 'round' });
+        s += R(x + 5, h * 0.28, lw - 10, h * 0.34, { f: '#38bdf8', s: 'none', sw: 0, rx: 1 });
+        s += L(x - 2, h * 0.72, x + lw + 2, h * 0.72, { s: '#94a3b8', sw: 2.4 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'appliance', name: 'Washing Machine', cat: 'mobile', kw: 'washing machine appliance electronics home', w: 46, h: 54, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, 2, w - 4, h - 4, { f: '#f8fafc', s: INK, sw: 2, rx: 3 });
+      s += R(6, 6, w - 12, h * 0.16, { f: '#e2e8f0', s: MID, sw: 1.2, rx: 2 });
+      s += Ci(w * 0.3, h * 0.56, Math.min(w, h) * 0.24, { f: '#e0f2fe', s: '#475569', sw: 2 });
+      s += Ci(w * 0.3, h * 0.56, Math.min(w, h) * 0.15, { f: '#bae6fd', s: '#0284c7', sw: 1.3 });
+      s += Ci(w * 0.74, h * 0.14, 2.4, { f: '#4ade80', s: '#166534', sw: 1 });
+      s += L(w * 0.6, h * 0.14, w * 0.9, h * 0.14, { s: MID, sw: 1.4 });
+      s += L(w * 0.6, h * 0.3, w - 8, h * 0.3, { s: SOFT, sw: 1.3 });
+      return s;
+    },
+  },
+  {
+    id: 'refrigerator', name: 'Refrigerator', cat: 'mobile', kw: 'fridge refrigerator appliance electronics home', w: 48, h: 76, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, 2, w - 4, h - 4, { f: '#f8fafc', s: INK, sw: 2, rx: 4 });
+      s += L(4, h * 0.36, w - 4, h * 0.36, { s: INK, sw: 1.8 });
+      s += L(w * 0.78, h * 0.1, w * 0.78, h * 0.3, { s: '#64748b', sw: 2.6, cap: 'round' });
+      s += L(w * 0.78, h * 0.44, w * 0.78, h * 0.78, { s: '#64748b', sw: 2.6, cap: 'round' });
+      s += R(6, h * 0.42, w * 0.4, h * 0.2, { f: '#eef2ff', s: SOFT, sw: 1, rx: 2 });
+      s += Ci(w * 0.2, h * 0.88, 2, { f: '#38bdf8', s: '#0284c7', sw: 1 });
+      return s;
+    },
+  },
+
+  /* ---------------- Sign Board Types ---------------- */
+  {
+    id: 'neonboard', name: 'Neon Sign', cat: 'signage', kw: 'neon sign glow tube led script', w: 110, h: 46, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#1e1b4b', s: '#312e81', sw: 2, rx: 7 });
+      s += P(`M${f(w * 0.1)},${f(h * 0.62)} Q${f(w * 0.2)},${f(h * 0.2)} ${f(w * 0.32)},${f(h * 0.55)} T${f(w * 0.54)},${f(h * 0.5)} T${f(w * 0.76)},${f(h * 0.45)} T${f(w * 0.92)},${f(h * 0.5)}`, { s: '#f472b6', sw: 3.2, cap: 'round' });
+      s += P(`M${f(w * 0.1)},${f(h * 0.62)} Q${f(w * 0.2)},${f(h * 0.2)} ${f(w * 0.32)},${f(h * 0.55)} T${f(w * 0.54)},${f(h * 0.5)} T${f(w * 0.76)},${f(h * 0.45)} T${f(w * 0.92)},${f(h * 0.5)}`, { s: '#fbcfe8', sw: 1.2, cap: 'round' });
+      s += lbl(w / 2, h * 0.82, label || 'OPEN', Math.max(8, h * 0.24), '#f472b6', w - 16);
+      [[0.08, 0.16], [0.92, 0.16], [0.08, 0.86], [0.92, 0.86]].forEach(([px, py]) => {
+        s += Ci(w * px, h * py, 2, { f: '#fef08a', s: '#facc15', sw: 1 });
+      });
+      return s;
+    },
+  },
+  {
+    id: 'bladesign', name: 'Blade Sign (Projecting)', cat: 'signage', kw: 'blade sign projecting hanging bracket shop', w: 74, h: 78, view: 'elev',
+    draw: (w, h, label) => {
+      let s = L(4, 6, w * 0.5, 6, { s: '#475569', sw: 3, cap: 'round' });
+      s += L(4, 6, 4, 20, { s: '#475569', sw: 3, cap: 'round' });
+      s += P(`M${f(w * 0.16)},6 L${f(w * 0.16)},14 M${f(w * 0.44)},6 L${f(w * 0.44)},14`, { s: '#64748b', sw: 1.6 });
+      s += R(w * 0.1, 14, w * 0.44, h - 24, { f: '#0f172b', s: '#0f172a', sw: 2, rx: 6 });
+      s += R(w * 0.14, 18, w * 0.36, h - 32, { f: 'none', s: '#38bdf8', sw: 1.2, rx: 4 });
+      s += lbl(w * 0.32, h * 0.44, label || 'CAFE', Math.max(8, w * 0.2), '#7dd3fc', w * 0.34);
+      s += P(`M${f(w * 0.54)},${f(h * 0.5)} L${f(w * 0.62)},${f(h * 0.5)}`, { s: '#94a3b8', sw: 1.4 });
+      s += R(w * 0.62, h * 0.3, w * 0.3, h * 0.4, { f: '#f8fafc', s: INK, sw: 1.6, rx: 3 });
+      s += lbl(w * 0.77, h * 0.5, label || 'SHOP', Math.max(7, w * 0.24), '#334155', w * 0.28);
+      return s;
+    },
+  },
+  {
+    id: 'pylon', name: 'Pylon / Totem Sign', cat: 'signage', kw: 'pylon totem tall sign monument directory', w: 56, h: 130, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(w * 0.28, h * 0.1, w * 0.44, h * 0.82, { f: '#e2e8f0', s: '#475569', sw: 2, rx: 4 });
+      s += R(w * 0.1, h - 12, w * 0.8, 10, { f: '#94a3b8', s: '#475569', sw: 1.7, rx: 2 });
+      s += R(w * 0.33, h * 0.14, w * 0.34, h * 0.3, { f: '#0f172b', s: '#0f172a', sw: 1.6, rx: 3 });
+      s += lbl(w / 2, h * 0.26, label || 'BRAND', Math.max(8, w * 0.3), '#fde68a', w * 0.3);
+      const rows = 4;
+      for (let i = 0; i < rows; i++) {
+        const y = h * 0.5 + i * (h * 0.09);
+        s += R(w * 0.34, y, w * 0.32, h * 0.06, { f: PAPER, s: MID, sw: 1.1, rx: 1.5 });
+      }
+      s += P(`M${f(w * 0.4)},${f(h * 0.47)} L${f(w * 0.6)},${f(h * 0.47)}`, { s: '#64748b', sw: 1.4 });
+      return s;
+    },
+  },
+  {
+    id: 'wayfinding', name: 'Wayfinding Sign', cat: 'signage', kw: 'wayfinding direction arrow sign post directions', w: 96, h: 76, view: 'elev',
+    draw: (w, h, label) => {
+      let s = L(w / 2, h * 0.5, w / 2, h - 4, { s: '#64748b', sw: 3.4 });
+      s += P(`M${f(w * 0.3)},${f(h - 4)} L${f(w * 0.7)},${f(h - 4)}`, { s: '#475569', sw: 3.4, cap: 'round' });
+      s += R(w * 0.06, 4, w * 0.88, h * 0.4, { f: '#ecfdf5', s: '#047857', sw: 2, rx: 4 });
+      s += P(`M${f(w * 0.14)},${f(h * 0.24)} L${f(w * 0.3)},${f(h * 0.12)} L${f(w * 0.3)},${f(h * 0.2)} L${f(w * 0.5)},${f(h * 0.2)} L${f(w * 0.5)},${f(h * 0.28)} L${f(w * 0.3)},${f(h * 0.28)} L${f(w * 0.3)},${f(h * 0.36)} Z`, { f: '#047857', s: '#065f46', sw: 1.2, join: 'round' });
+      s += lbl(w * 0.68, h * 0.25, label || 'EXIT', Math.max(8, w * 0.2), '#065f46', w * 0.34);
+      return s;
+    },
+  },
+  {
+    id: 'directory', name: 'Directory Board', cat: 'signage', kw: 'directory board listing floors building tenants', w: 78, h: 96, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#f8fafc', s: INK, sw: 2, rx: 4 });
+      s += R(4, 4, w - 8, h * 0.14, { f: '#1e293b', s: 'none', sw: 0, rx: 3 });
+      s += lbl(w / 2, h * 0.1, label || 'DIRECTORY', Math.max(8, h * 0.1), '#f8fafc', w - 14);
+      const rows = 6;
+      for (let i = 0; i < rows; i++) {
+        const y = h * 0.24 + i * (h * 0.115);
+        s += L(8, y, w * 0.4, y, { s: '#334155', sw: 2.4 });
+        s += L(w * 0.5, y, w - 10, y, { s: SOFT, sw: 2 });
+        s += Ci(w - 7, y - 3, 2, { f: '#6366f1', s: '#4f46e5', sw: 0.9 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'rooftopletters', name: 'Rooftop Letters', cat: 'signage', kw: 'rooftop letters big brand roof sign structure', w: 130, h: 66, view: 'elev',
+    draw: (w, h, label) => {
+      let s = '';
+      const baseY = h * 0.86;
+      s += L(4, baseY, w - 4, baseY, { s: '#64748b', sw: 2.6 });
+      const cols = Math.max(4, Math.round(w / 16));
+      for (let i = 0; i <= cols; i++) {
+        const x = 4 + (w - 8) * (i / cols);
+        s += L(x, baseY, x + (i % 2 ? 6 : -6), h * 0.6, { s: '#cbd5e1', sw: 1.3 });
+      }
+      s += L(4, h * 0.6, w - 4, h * 0.6, { s: '#94a3b8', sw: 1.6 });
+      s += lbl(w / 2, h * 0.44, label || 'BRAND NAME', Math.max(14, h * 0.42), '#dc2626', w - 16);
+      s += L(w * 0.1, baseY + 4, w * 0.1, h - 2, { s: '#475569', sw: 3 });
+      s += L(w * 0.9, baseY + 4, w * 0.9, h - 2, { s: '#475569', sw: 3 });
+      return s;
+    },
+  },
+  {
+    id: 'menuboard', name: 'Menu Board', cat: 'signage', kw: 'menu board restaurant cafe food pricing', w: 110, h: 74, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#0f172b', s: '#020617', sw: 2.4, rx: 5 });
+      s += R(5, 5, w - 10, h * 0.18, { f: '#1e293b', s: '#334155', sw: 1.1, rx: 3 });
+      s += lbl(w / 2, h * 0.13, label || 'MENU', Math.max(9, h * 0.13), '#fde68a', w - 20);
+      const rows = 4;
+      for (let i = 0; i < rows; i++) {
+        const y = h * 0.36 + i * (h * 0.15);
+        s += L(10, y, w * 0.55, y, { s: '#e2e8f0', sw: 2.6 });
+        s += L(w * 0.62, y, w - 12, y, { s: '#fbbf24', sw: 2.6 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'chalkboard', name: 'Chalkboard Sign', cat: 'signage', kw: 'chalkboard slate chalk cafe specials board', w: 84, h: 64, view: 'elev',
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#92400e', s: '#78350f', sw: 2.6, rx: 4 });
+      s += R(5, 5, w - 10, h - 10, { f: '#1c1917', s: '#44403c', sw: 1.4, rx: 3 });
+      s += lbl(w / 2, h * 0.32, label || 'TODAY SPECIAL', Math.max(9, h * 0.16), '#fef9c3', w - 24);
+      s += P(`M${f(w * 0.16)},${f(h * 0.5)} Q${f(w * 0.3)},${f(h * 0.42)} ${f(w * 0.44)},${f(h * 0.5)} T${f(w * 0.72)},${f(h * 0.48)}`, { s: '#a5f3fc', sw: 1.8, cap: 'round' });
+      s += L(w * 0.2, h * 0.66, w * 0.5, h * 0.66, { s: '#e7e5e4', sw: 2, cap: 'round' });
+      s += L(w * 0.58, h * 0.66, w * 0.68, h * 0.66, { s: '#fca5a5', sw: 2, cap: 'round' });
+      s += L(w * 0.2, h * 0.78, w * 0.42, h * 0.78, { s: '#d6d3d1', sw: 2, cap: 'round' });
+      return s;
+    },
+  },
+
+  /* ---------------- Interior Furniture ---------------- */
+  {
+    id: 'bed', name: 'Double Bed', cat: 'furniture', kw: 'bed double mattress bedroom sleep', w: 96, h: 120,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f8fafc', s: INK, sw: 1.9, rx: 4 });
+      s += R(4, 4, w - 8, h * 0.2, { f: '#e2e8f0', s: MID, sw: 1.4, rx: 4 });
+      s += R(w * 0.1, 7, w * 0.36, h * 0.14, { f: PAPER, s: SOFT, sw: 1.3, rx: 5 });
+      s += R(w * 0.54, 7, w * 0.36, h * 0.14, { f: PAPER, s: SOFT, sw: 1.3, rx: 5 });
+      s += R(4, h * 0.3, w - 8, h * 0.66, { f: '#dbeafe', s: '#2563eb', sw: 1.5, rx: 4 });
+      s += L(4, h * 0.42, w - 4, h * 0.42, { s: '#93c5fd', sw: 1.4 });
+      s += R(0, h - 8, w, 8, { f: '#e2e8f0', s: INK, sw: 1.5, rx: 2 });
+      return s;
+    },
+  },
+  {
+    id: 'bunkbed', name: 'Bunk Bed', cat: 'furniture', kw: 'bunk bed kids double layer', w: 110, h: 76, view: 'elev',
+    draw: (w, h) => {
+      let s = '';
+      const m = 6, lw = 8;
+      s += L(m, 4, m, h - 4, { s: '#92400e', sw: 3 });
+      s += L(w - m, 4, w - m, h - 4, { s: '#92400e', sw: 3 });
+      s += R(m, h * 0.14, w - 2 * m, h * 0.2, { f: '#dbeafe', s: '#2563eb', sw: 1.7, rx: 3 });
+      s += R(m, h * 0.6, w - 2 * m, h * 0.2, { f: '#dbeafe', s: '#2563eb', sw: 1.7, rx: 3 });
+      s += R(m + 3, h * 0.16, w * 0.2, h * 0.1, { f: PAPER, s: SOFT, sw: 1.2, rx: 4 });
+      s += R(m + 3, h * 0.62, w * 0.2, h * 0.1, { f: PAPER, s: SOFT, sw: 1.2, rx: 4 });
+      s += L(m, h * 0.4, w - m, h * 0.4, { s: '#78350f', sw: 2.4 });
+      /* ladder */
+      const lx = w - m - lw;
+      s += L(lx, h * 0.36, lx, h - 4, { s: '#a16207', sw: 2.2 });
+      s += L(lx + 7, h * 0.36, lx + 7, h - 4, { s: '#a16207', sw: 2.2 });
+      for (let i = 1; i <= 3; i++) s += L(lx, h * 0.4 + i * h * 0.14, lx + 7, h * 0.4 + i * h * 0.14, { s: '#a16207', sw: 1.8 });
+      return s;
+    },
+  },
+  {
+    id: 'wardrobe', name: 'Wardrobe', cat: 'furniture', kw: 'wardrobe closet almirah storage bedroom', w: 100, h: 44,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f5f1eb', s: '#78350f', sw: 1.9, rx: 2 });
+      s += L(w / 2, 3, w / 2, h - 3, { s: '#92400e', sw: 1.6 });
+      s += L(w * 0.25, 3, w * 0.25, h - 3, { s: '#d6c9b4', sw: 1.3 });
+      s += L(w * 0.75, 3, w * 0.75, h - 3, { s: '#d6c9b4', sw: 1.3 });
+      s += L(w / 2 - 5, h * 0.5, w / 2 - 5, h * 0.66, { s: '#44403c', sw: 2.4, cap: 'round' });
+      s += L(w / 2 + 5, h * 0.5, w / 2 + 5, h * 0.66, { s: '#44403c', sw: 2.4, cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'tvunit', name: 'TV Unit + Console', cat: 'furniture', kw: 'tv unit console media cabinet living', w: 110, h: 56, view: 'elev',
+    draw: (w, h) => {
+      let s = R(w * 0.16, 2, w * 0.68, h * 0.5, { f: '#0f172b', s: '#334155', sw: 2, rx: 2 });
+      s += R(w * 0.19, 5, w * 0.62, h * 0.5 - 6, { f: '#1e293b', s: 'none', sw: 0, rx: 1 });
+      s += lbl(w * 0.5, h * 0.3, 'TV', Math.max(8, h * 0.16), '#38bdf8', w * 0.4);
+      s += R(4, h * 0.6, w - 8, h * 0.34, { f: '#e7e5e4', s: '#78350f', sw: 1.8, rx: 2 });
+      s += L(w * 0.36, h * 0.62, w * 0.36, h * 0.92, { s: '#a8a29e', sw: 1.3 });
+      s += L(w * 0.64, h * 0.62, w * 0.64, h * 0.92, { s: '#a8a29e', sw: 1.3 });
+      s += L(w * 0.08, h * 0.78, w * 0.3, h * 0.78, { s: '#57534e', sw: 2, cap: 'round' });
+      s += L(w * 0.7, h * 0.78, w * 0.92, h * 0.78, { s: '#57534e', sw: 2, cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'coffeetable', name: 'Coffee Table', cat: 'furniture', kw: 'coffee table centre living low', w: 70, h: 46,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f5f1eb', s: '#78350f', sw: 1.9, rx: 6 });
+      s += R(5, 5, w - 10, h - 10, { f: 'none', s: '#d6c9b4', sw: 1.3, rx: 4 });
+      s += Ci(w / 2, h / 2, Math.min(w, h) * 0.14, { f: '#fef3c7', s: '#b45309', sw: 1.3 });
+      return s;
+    },
+  },
+  {
+    id: 'armchair', name: 'Armchair', cat: 'furniture', kw: 'armchair lounge chair single seating', w: 56, h: 56,
+    draw: (w, h) => {
+      let s = R(4, 4, w - 8, h - 8, { f: '#e0f2fe', s: '#0369a1', sw: 1.9, rx: 8 });
+      s += R(10, 10, w - 20, h * 0.42, { f: '#bae6fd', s: '#0284c7', sw: 1.5, rx: 6 });
+      s += R(4, h * 0.5, w - 8, h * 0.34, { f: '#e0f2fe', s: '#0369a1', sw: 1.5, rx: 5 });
+      s += R(4, 4, 8, h - 8, { f: '#38bdf8', s: '#0369a1', sw: 1.5, rx: 4 });
+      s += R(w - 12, 4, 8, h - 8, { f: '#38bdf8', s: '#0369a1', sw: 1.5, rx: 4 });
+      return s;
+    },
+  },
+  {
+    id: 'nightstand', name: 'Nightstand', cat: 'furniture', kw: 'nightstand bedside table drawer bedroom', w: 34, h: 30,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f5f1eb', s: '#78350f', sw: 1.8, rx: 2 });
+      s += L(3, h * 0.5, w - 3, h * 0.5, { s: '#a8a29e', sw: 1.3 });
+      s += Ci(w / 2, h * 0.26, 2.2, { f: '#b45309', s: '#78350f', sw: 1 });
+      s += Ci(w / 2, h * 0.74, 2.2, { f: '#b45309', s: '#78350f', sw: 1 });
+      return s;
+    },
+  },
+  {
+    id: 'dresser', name: 'Dresser / Chest', cat: 'furniture', kw: 'dresser chest drawers storage bedroom', w: 74, h: 62, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, 2, w - 4, h - 4, { f: '#f5f1eb', s: '#78350f', sw: 1.9, rx: 3 });
+      const rows = 4, pad = 4;
+      const dh = (h - 8 - pad * (rows + 1)) / rows;
+      for (let i = 0; i < rows; i++) {
+        const y = 4 + pad + i * (dh + pad);
+        s += R(6, y, w - 12, dh, { f: PAPER, s: '#a8a29e', sw: 1.3, rx: 2 });
+        s += L(w / 2 - 7, y + dh / 2, w / 2 + 7, y + dh / 2, { s: '#57534e', sw: 2.2, cap: 'round' });
+      }
+      s += L(8, h - 2, 8, h + 2, { s: '#78350f', sw: 2.4 });
+      s += L(w - 8, h - 2, w - 8, h + 2, { s: '#78350f', sw: 2.4 });
+      return s;
+    },
+  },
+  {
+    id: 'barstool', name: 'Bar Stool', cat: 'furniture', kw: 'bar stool high seat counter cafe', w: 32, h: 32,
+    draw: (w, h) => {
+      const cx = w / 2, cy = h / 2;
+      let s = Ci(cx, cy, Math.min(w, h) / 2 - 2, { f: '#fef3c7', s: '#92400e', sw: 1.8 });
+      s += Ci(cx, cy, Math.min(w, h) * 0.3, { f: 'none', s: '#b45309', sw: 1.3 });
+      s += Ci(cx, cy, 2.4, { f: '#92400e', s: '#78350f', sw: 1.2 });
+      return s;
+    },
+  },
+  {
+    id: 'bench', name: 'Bench', cat: 'furniture', kw: 'bench seat waiting long outdoor', w: 90, h: 30,
+    draw: (w, h) => {
+      let s = R(0, 4, w, h - 8, { f: '#f5f1eb', s: '#78350f', sw: 1.8, rx: 3 });
+      const slats = 3;
+      for (let i = 1; i < slats; i++) s += L(3, 4 + (h - 8) * (i / slats), w - 3, 4 + (h - 8) * (i / slats), { s: '#d6c9b4', sw: 1.3 });
+      s += L(6, h - 4, 6, h + 2, { s: '#57534e', sw: 2.6 });
+      s += L(w - 6, h - 4, w - 6, h + 2, { s: '#57534e', sw: 2.6 });
+      return s;
+    },
+  },
+  {
+    id: 'curtain', name: 'Curtain', cat: 'furniture', kw: 'curtain drapes window cloth folds', w: 70, h: 90, view: 'elev',
+    draw: (w, h) => {
+      let s = L(0, 4, w, 4, { s: '#475569', sw: 3, cap: 'round' });
+      s += Ci(4, 4, 3, { f: '#94a3b8', s: '#475569', sw: 1.3 });
+      s += Ci(w - 4, 4, 3, { f: '#94a3b8', s: '#475569', sw: 1.3 });
+      const folds = Math.max(4, Math.round(w / 12));
+      for (let i = 0; i < folds; i++) {
+        const x = 6 + (w - 12) * (i / (folds - 1));
+        const sway = (i % 2 ? 4 : -4);
+        s += P(`M${f(x)},7 Q${f(x + sway)},${f(h * 0.5)} ${f(x + sway * 1.4)},${f(h - 3)}`, { s: i % 2 ? '#7c3aed' : '#a78bfa', sw: i % 2 ? 2.6 : 1.8, cap: 'round' });
+      }
+      s += P(`M6,7 Q${f(w / 2)},${f(h * 0.2)} ${f(w - 6)},7`, { s: '#c4b5fd', sw: 1.4 });
+      return s;
+    },
+  },
+  {
+    id: 'bookcase', name: 'Bookcase', cat: 'furniture', kw: 'bookcase bookshelf books shelf library', w: 84, h: 92, view: 'elev',
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f5f1eb', s: '#78350f', sw: 2, rx: 2 });
+      const shelves = 4, sh = (h - 6) / shelves;
+      const bookCols = ['#dc2626', '#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777'];
+      for (let i = 0; i < shelves; i++) {
+        const y = 3 + i * sh;
+        if (i > 0) s += L(3, y, w - 3, y, { s: '#a8a29e', sw: 2 });
+        let x = 6;
+        let bi = 0;
+        while (x < w - 10) {
+          const bw2 = 4 + ((i * 7 + bi * 3) % 5);
+          const bh2 = sh * (0.55 + ((i + bi) % 3) * 0.12);
+          if (x + bw2 > w - 6) break;
+          s += R(x, y + sh - bh2 - 2, bw2, bh2, { f: bookCols[(i + bi) % bookCols.length], s: 'none', sw: 0 });
+          x += bw2 + 1.5;
+          bi++;
+        }
+      }
+      s += R(0, 0, w, h, { f: 'none', s: '#78350f', sw: 2, rx: 2 });
+      return s;
+    },
+  },
+
+  /* ---------------- Branding & Fabrication ---------------- */
+  {
+    id: 'vinylwrap', name: 'Vinyl Wrap Sheet', cat: 'ads', kw: 'vinyl wrap sheet material print branding', w: 76, h: 52,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#fdf4ff', s: '#a21caf', sw: 1.8, rx: 2 });
+      s += P(`M${f(w * 0.62)},2 L${f(w - 2)},2 L${f(w - 2)},${f(h * 0.42)} Z`, { f: '#fae8ff', s: '#a21caf', sw: 1.4, join: 'round' });
+      s += P(`M${f(w * 0.62)},2 L${f(w - 2)},${f(h * 0.42)}`, { s: '#d946ef', sw: 1.3 });
+      s += P(`M8,${f(h * 0.7)} Q${f(w * 0.3)},${f(h * 0.5)} ${f(w * 0.55)},${f(h * 0.72)} T${f(w * 0.92)},${f(h * 0.66)}`, { s: '#c026d3', sw: 2.4, cap: 'round' });
+      s += L(8, h * 0.28, w * 0.5, h * 0.28, { s: '#f0abfc', sw: 3, cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'pricetag', name: 'Price Tag', cat: 'ads', kw: 'price tag hang label retail offer', w: 44, h: 34, view: 'elev',
+    draw: (w, h, label) => {
+      let s = P(`M10,4 L${f(w - 4)},${f(h / 2)} L10,${f(h - 4)} Z`, { f: '#fef9c3', s: '#ca8a04', sw: 1.8, join: 'round' });
+      s += Ci(14, h / 2, 3, { f: PAPER, s: '#ca8a04', sw: 1.4 });
+      s += P(`M11,${f(h / 2 - 3)} Q2,${f(h * 0.2)} 4,4`, { s: '#94a3b8', sw: 1.4 });
+      s += lbl(w * 0.6, h / 2, label || '₹999', Math.max(8, h * 0.3), '#854d0e', w * 0.44);
+      return s;
+    },
+  },
+  {
+    id: 'brochure', name: 'Brochure / Flyer', cat: 'ads', kw: 'brochure flyer leaflet print marketing paper', w: 64, h: 46,
+    draw: (w, h) => {
+      let s = R(2, 2, w - 4, h - 4, { f: PAPER, s: INK, sw: 1.7, rx: 2 });
+      s += R(6, 6, w * 0.34, h - 12, { f: '#eef2ff', s: '#6366f1', sw: 1.3, rx: 1.5 });
+      s += lbl(w * 0.23, h * 0.4, 'FLYER', Math.max(6, h * 0.14), '#4338ca', w * 0.3);
+      const lines = 4;
+      for (let i = 0; i < lines; i++) {
+        const y = 10 + i * (h - 20) / (lines - 1);
+        s += L(w * 0.46, y, w - 8, y, { s: i === 0 ? '#334155' : SOFT, sw: i === 0 ? 2.6 : 2 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'vehiclewrap', name: 'Vehicle Wrap (Van)', cat: 'ads', kw: 'vehicle wrap van car branding mobile advertising', w: 130, h: 64, view: 'elev',
+    draw: (w, h, label) => {
+      let s = P(`M6,${f(h * 0.72)} L6,${f(h * 0.34)} Q6,${f(h * 0.2)} 22,${f(h * 0.2)} L${f(w * 0.62)},${f(h * 0.2)} L${f(w * 0.78)},${f(h * 0.42)} L${f(w - 6)},${f(h * 0.46)} L${f(w - 6)},${f(h * 0.72)} Z`, { f: '#f8fafc', s: '#334155', sw: 2, join: 'round' });
+      s += P(`M${f(w * 0.64)},${f(h * 0.24)} L${f(w * 0.75)},${f(h * 0.42)} L${f(w * 0.64)},${f(h * 0.42)} Z`, { f: '#bae6fd', s: '#334155', sw: 1.4, join: 'round' });
+      s += R(w * 0.1, h * 0.3, w * 0.46, h * 0.3, { f: '#eef2ff', s: '#6366f1', sw: 1.4, rx: 3 });
+      s += lbl(w * 0.33, h * 0.46, label || 'YOUR BRAND', Math.max(8, h * 0.16), '#4338ca', w * 0.42);
+      s += Ci(w * 0.26, h * 0.74, h * 0.14, { f: '#334155', s: '#0f172a', sw: 1.7 });
+      s += Ci(w * 0.26, h * 0.74, h * 0.06, { f: '#94a3b8', s: '#475569', sw: 1.2 });
+      s += Ci(w * 0.78, h * 0.74, h * 0.14, { f: '#334155', s: '#0f172a', sw: 1.7 });
+      s += Ci(w * 0.78, h * 0.74, h * 0.06, { f: '#94a3b8', s: '#475569', sw: 1.2 });
+      return s;
+    },
+  },
+  {
+    id: 'brandedcup', name: 'Branded Cup', cat: 'ads', kw: 'branded cup paper cup merchandise logo', w: 36, h: 50, view: 'elev',
+    draw: (w, h) => {
+      let s = P(`M${f(w * 0.18)},${f(h * 0.2)} L${f(w * 0.1)},${f(h - 4)} L${f(w * 0.9)},${f(h - 4)} L${f(w * 0.82)},${f(h * 0.2)} Z`, { f: PAPER, s: '#64748b', sw: 1.8, join: 'round' });
+      s += R(w * 0.12, h * 0.1, w * 0.76, h * 0.12, { f: '#e2e8f0', s: '#64748b', sw: 1.5, rx: 3 });
+      s += R(w * 0.14, h * 0.4, w * 0.72, h * 0.26, { f: '#fee2e2', s: '#dc2626', sw: 1.3, rx: 2 });
+      s += lbl(w / 2, h * 0.53, 'LOGO', Math.max(6, h * 0.1), '#b91c1c', w * 0.6);
+      return s;
+    },
+  },
+  {
+    id: 'popdisplay', name: 'POP Display Stand', cat: 'ads', kw: 'pop display point purchase floor stand branding', w: 70, h: 110, view: 'elev',
+    draw: (w, h, label) => {
+      let s = P(`M${f(w * 0.3)},${f(h - 10)} L${f(w * 0.38)},${f(h * 0.55)} M${f(w * 0.7)},${f(h - 10)} L${f(w * 0.62)},${f(h * 0.55)}`, { s: '#64748b', sw: 2.6 });
+      s += R(w * 0.18, h - 12, w * 0.64, 9, { f: '#cbd5e1', s: '#475569', sw: 1.6, rx: 3 });
+      s += R(6, 6, w - 12, h * 0.52, { f: '#fff7ed', s: '#c2410c', sw: 2, rx: 4 });
+      s += R(10, 10, w - 20, h * 0.14, { f: '#ea580c', s: 'none', sw: 0, rx: 3 });
+      s += lbl(w / 2, h * 0.16, label || 'NEW', Math.max(8, h * 0.08), '#fff7ed', w - 26);
+      s += lbl(w / 2, h * 0.36, 'OFFER', Math.max(9, h * 0.1), '#9a3412', w - 26);
+      s += R(w * 0.2, h * 0.44, w * 0.6, h * 0.05, { f: '#fed7aa', s: 'none', sw: 0, rx: 2 });
+      return s;
+    },
+  },
+
+  /* ---------------- Decor & Fixtures (interior other) ---------------- */
+  {
+    id: 'chandelier', name: 'Chandelier', cat: 'decor', kw: 'chandelier lights fancy ceiling decor', w: 56, h: 56,
+    draw: (w, h) => {
+      const cx = w / 2, cy = h / 2;
+      let s = Ci(cx, cy, Math.min(w, h) * 0.16, { f: '#fef3c7', s: '#b45309', sw: 1.7 });
+      const arms = 6, r = Math.min(w, h) * 0.42;
+      for (let i = 0; i < arms; i++) {
+        const a = (Math.PI * 2 * i) / arms;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        s += L(cx, cy, x, y, { s: '#b45309', sw: 1.5 });
+        s += Ci(x, y, 4, { f: '#fde68a', s: '#f59e0b', sw: 1.3 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'floorlamp', name: 'Floor Lamp', cat: 'decor', kw: 'floor lamp standing light decor', w: 34, h: 78, view: 'elev',
+    draw: (w, h) => {
+      let s = P(`M${f(w * 0.26)},4 L${f(w * 0.74)},4 L${f(w * 0.64)},${f(h * 0.3)} L${f(w * 0.36)},${f(h * 0.3)} Z`, { f: '#fef3c7', s: '#b45309', sw: 1.7, join: 'round' });
+      s += L(w / 2, h * 0.3, w / 2, h - 8, { s: '#64748b', sw: 2.6 });
+      s += P(`M${f(w * 0.24)},${f(h - 4)} Q${f(w / 2)},${f(h - 14)} ${f(w * 0.76)},${f(h - 4)} Z`, { f: '#e2e8f0', s: '#475569', sw: 1.6, join: 'round' });
+      s += P(`M${f(w * 0.34)},${f(h * 0.34)} L${f(w * 0.24)},${f(h * 0.46)} M${f(w * 0.66)},${f(h * 0.34)} L${f(w * 0.76)},${f(h * 0.46)}`, { s: '#fde68a', sw: 1.6, cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'walllamp', name: 'Wall Sconce', cat: 'decor', kw: 'wall lamp sconce light fixture', w: 40, h: 36, view: 'elev',
+    draw: (w, h) => {
+      let s = R(2, h * 0.2, 5, h * 0.4, { f: '#94a3b8', s: '#475569', sw: 1.5, rx: 1.5 });
+      s += P(`M7,${f(h * 0.26)} L${f(w * 0.7)},${f(h * 0.14)} L${f(w * 0.7)},${f(h * 0.66)} L7,${f(h * 0.56)} Z`, { f: '#fef3c7', s: '#b45309', sw: 1.7, join: 'round' });
+      s += P(`M${f(w * 0.74)},${f(h * 0.3)} L${f(w - 3)},${f(h * 0.2)} M${f(w * 0.74)},${f(h * 0.5)} L${f(w - 3)},${f(h * 0.6)}`, { s: '#fde68a', sw: 1.6, cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'partition', name: 'Partition Screen', cat: 'decor', kw: 'partition screen divider folding privacy', w: 90, h: 26,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f5f3ff', s: '#7c3aed', sw: 1.8, rx: 2 });
+      const panels = Math.max(3, Math.round(w / 22));
+      for (let i = 1; i < panels; i++) {
+        const x = (w / panels) * i;
+        s += L(x, 2, x + (i % 2 ? 3 : -3), h - 2, { s: '#a78bfa', sw: 1.5 });
+      }
+      s += R(0, 0, w, h, { f: 'none', s: '#7c3aed', sw: 1.8, rx: 2 });
+      return s;
+    },
+  },
+  {
+    id: 'watercooler', name: 'Water Cooler', cat: 'decor', kw: 'water cooler dispenser drinking office', w: 40, h: 66, view: 'elev',
+    draw: (w, h) => {
+      let s = R(w * 0.16, h * 0.3, w * 0.68, h * 0.66, { f: '#f8fafc', s: INK, sw: 1.9, rx: 3 });
+      s += P(`M${f(w * 0.3)},${f(h * 0.3)} L${f(w * 0.32)},${f(h * 0.08)} Q${f(w / 2)},${f(h * 0.02)} ${f(w * 0.68)},${f(h * 0.08)} L${f(w * 0.7)},${f(h * 0.3)} Z`, { f: '#bae6fd', s: '#0284c7', sw: 1.7, join: 'round' });
+      s += L(w * 0.36, h * 0.14, w * 0.64, h * 0.14, { s: '#7dd3fc', sw: 1.4 });
+      s += R(w * 0.26, h * 0.42, w * 0.48, h * 0.12, { f: '#e2e8f0', s: MID, sw: 1.2, rx: 2 });
+      s += Ci(w * 0.36, h * 0.64, 3, { f: '#38bdf8', s: '#0284c7', sw: 1.2 });
+      s += Ci(w * 0.64, h * 0.64, 3, { f: '#f87171', s: '#b91c1c', sw: 1.2 });
+      s += R(w * 0.3, h * 0.76, w * 0.4, h * 0.12, { f: PAPER, s: SOFT, sw: 1.1, rx: 1.5 });
+      return s;
+    },
+  },
+  {
+    id: 'cctv', name: 'CCTV Camera', cat: 'decor', kw: 'cctv camera security surveillance monitor', w: 54, h: 40, view: 'elev',
+    draw: (w, h) => {
+      let s = P(`M4,6 L16,6 L16,18 L4,18 Z`, { f: '#e2e8f0', s: '#475569', sw: 1.6, join: 'round' });
+      s += P(`M16,7 L${f(w * 0.62)},${f(h * 0.3)} L${f(w * 0.62)},${f(h * 0.72)} L16,${f(h - 6)} Z`, { f: '#f8fafc', s: '#334155', sw: 1.8, join: 'round' });
+      s += Ci(w * 0.66, h * 0.5, 5, { f: '#0f172b', s: '#334155', sw: 1.5 });
+      s += Ci(w * 0.67, h * 0.48, 1.8, { f: '#38bdf8', s: 'none', sw: 0 });
+      s += P(`M${f(w * 0.74)},${f(h * 0.36)} L${f(w - 4)},${f(h * 0.18)} M${f(w * 0.76)},${f(h * 0.5)} L${f(w - 3)},${f(h * 0.5)} M${f(w * 0.74)},${f(h * 0.64)} L${f(w - 4)},${f(h * 0.82)}`, { s: '#f59e0b', sw: 1.4, dash: '3 3', cap: 'round' });
+      return s;
+    },
+  },
+  {
+    id: 'extinguisher', name: 'Fire Extinguisher', cat: 'decor', kw: 'fire extinguisher safety emergency red', w: 26, h: 54, view: 'elev',
+    draw: (w, h) => {
+      let s = R(w * 0.2, h * 0.24, w * 0.6, h * 0.7, { f: '#dc2626', s: '#991b1b', sw: 1.8, rx: 5 });
+      s += R(w * 0.3, h * 0.1, w * 0.4, h * 0.16, { f: '#991b1b', s: '#7f1d1d', sw: 1.4, rx: 2 });
+      s += L(w * 0.34, h * 0.1, w * 0.2, h * 0.06, { s: '#334155', sw: 2.2, cap: 'round' });
+      s += P(`M${f(w * 0.7)},${f(h * 0.14)} Q${f(w + 4)},${f(h * 0.2)} ${f(w * 0.8)},${f(h * 0.36)}`, { s: '#334155', sw: 1.7 });
+      s += R(w * 0.2, h * 0.46, w * 0.6, h * 0.14, { f: PAPER, s: 'none', sw: 0, rx: 1 });
+      s += lbl(w / 2, h * 0.53, 'FIRE', Math.max(5.5, h * 0.07), '#991b1b', w * 0.56);
+      return s;
+    },
+  },
+  {
+    id: 'ac', name: 'Split AC Unit', cat: 'decor', kw: 'ac air conditioner cooling hvac split', w: 74, h: 26, view: 'elev',
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f8fafc', s: '#64748b', sw: 1.8, rx: 5 });
+      s += R(4, 4, w - 8, h * 0.4, { f: '#f1f5f9', s: SOFT, sw: 1.1, rx: 3 });
+      const vents = Math.max(4, Math.round(w / 12));
+      for (let i = 0; i < vents; i++) {
+        const x = 6 + (w - 12) * (i / (vents - 1));
+        s += L(x, h * 0.6, x, h * 0.82, { s: '#cbd5e1', sw: 1.4 });
+      }
+      s += L(5, h * 0.54, w - 5, h * 0.54, { s: '#94a3b8', sw: 1.3 });
+      s += Ci(w - 8, h * 0.24, 2.2, { f: '#4ade80', s: '#16a34a', sw: 1 });
+      return s;
+    },
+  },
 ];
 
 const ASSET_MAP = {};
@@ -1494,6 +2261,90 @@ function buildTemplate(kind) {
     weight: 400,
   }, extra);
   const Tx = (text, x, y, sizePx, extra = {}) => Txt(text, x, y, sizePx, extra);
+
+  /* shared rect helper — per-builder blocks may shadow it locally */
+  const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+    id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+    fill, stroke: stroke || fill, sw: 1.5, rx,
+  });
+
+  /* ===== shared FRONT-ELEVATION builder — sector facades + branded shop fronts =====
+     opts: { name, wm (page width m), hm (building height m), floors (window rows
+     above ground), brand, title, sub, glow, left/right ground units
+     ('shutter' | 'glazing' | null), leftSign, uw, ew, acp, wn, sw } */
+  const frontElev = (o) => {
+    const page = { w: U(o.wm), h: U(o.hm + 2.9), bg: '#ffffff' };
+    const bx = 1.0, bw = o.wm - 2;
+    const top = 1.3, ground = top + o.hm;
+    const gTop = ground - 3.4;                    // ground-floor zone top
+    const fh = (gTop - top) / o.floors;           // upper floor height
+    const wn = o.wn || (bw >= 10 ? 5 : bw >= 7 ? 4 : 3);
+    const winW = 1.6, winH = 1.5;
+    const firstX = bx + 0.8, lastX = bx + bw - 0.8 - winW;
+    const step = wn > 1 ? (lastX - firstX) / (wn - 1) : 0;
+    const pad = 0.4, cx = bw / 2;
+    const ew = o.ew || Math.max(1.8, Math.min(3.2, bw * 0.3));
+    const ex = bx + cx - ew / 2;
+    const lAvail = (cx - ew / 2 - 0.3) - pad;
+    const rAvail = bw - pad - (cx + ew / 2 + 0.3);
+    const uw = o.uw || 3.0;
+    const lw = o.left ? Math.min(uw, lAvail) : 0;
+    const rw = o.right ? Math.min(uw, rAvail) : 0;
+    const lx = bx + pad, rx = bx + bw - pad - rw;
+    const objects = [
+      /* ground line + building mass */
+      { id: id(), type: 'line', x: U(bx - 0.7), y: U(ground), w: U(bw + 1.4), h: 0, rot: 0, stroke: '#0f172a', fill: 'none', sw: 4 },
+      Box(bx, top, bw, o.hm, '#f8fafc', '#334155', 2),
+      /* ground-floor band */
+      Box(bx, gTop, bw, 0.28, '#e2e8f0', '#94a3b8'),
+    ];
+    for (let j = 1; j < o.floors; j++) objects.push(Box(bx, top + j * fh, bw, 0.28, '#e2e8f0', '#94a3b8'));
+    /* upper-floor windows + optional ACP pilasters */
+    for (let j = 0; j < o.floors; j++) {
+      const zTop = top + j * fh;
+      const wy = zTop + (fh - winH) / 2;
+      for (let i = 0; i < wn; i++) objects.push(A('window', firstX + i * step, wy, winW, winH));
+      if (o.acp) {
+        objects.push(A('acpcladding', bx + 0.1, zTop + 0.1, 1.3, fh - 0.2));
+        objects.push(A('acpcladding', bx + bw - 1.4, zTop + 0.1, 1.3, fh - 0.2));
+      }
+    }
+    /* ground floor: left unit · entrance + canopy · right unit / glow sign */
+    if (o.left && lw >= 1.2) {
+      if (o.left === 'shutter') objects.push(A('shutter', lx, gTop + 0.95, lw, 2.35));
+      else objects.push(A('glazing', lx, gTop + 0.9, lw, 2.4));
+      if (o.leftSign) objects.push(A('signboard', lx, gTop + 0.3, lw, 0.55, { label: o.leftSign }));
+    }
+    objects.push(A('entrance', ex, gTop + 0.3, ew, 3.1));
+    objects.push(A('canopy', ex - 0.3, gTop + 0.05, ew + 0.6, 0.45));
+    if (o.right && rw >= 1.2) {
+      if (o.right === 'shutter') objects.push(A('shutter', rx, gTop + 0.95, rw, 2.35));
+      else objects.push(A('glazing', rx, gTop + 0.9, rw, 2.4));
+      if (o.glow) objects.push(A('glowsign', rx, gTop + 0.3, rw, 0.55, { label: o.glow }));
+      else if (o.rightSign) objects.push(A('signboard', rx, gTop + 0.3, rw, 0.55, { label: o.rightSign }));
+    } else if (o.glow) {
+      objects.push(A('glowsign', ex, gTop + 0.3, Math.max(2.2, ew), 0.55, { label: o.glow }));
+    }
+    /* top: fascia band + main sign board */
+    const sw = o.sw || Math.max(3, Math.min(5.4, bw * 0.42));
+    objects.push(A('fascia', bx - 0.3, top - 0.75, bw + 0.6, 0.8, { label: o.brand }));
+    objects.push(A('signboard', bx + cx - sw / 2, top - 1.15, sw, 1.0, { label: o.brand }));
+    /* dimensions (live unit-aware labels) */
+    objects.push(A('dimension', bx, ground + 0.15, bw, 0.42));
+    objects.push(A('dimension', bx + bw + 0.65 - o.hm / 2, top + o.hm / 2 - 0.21, o.hm, 0.42, { rot: -90 }));
+    /* decor + notes */
+    objects.push(A('plant', 0.3, ground - 0.6, 0.5, 0.5));
+    objects.push(A('plant', o.wm - 0.8, ground - 0.6, 0.5, 0.5));
+    /* auto-shrink long copy so narrow pages (salon wm8) stay in bounds */
+    const fit = (str, base) => {
+      const avail = (o.wm - 1) * 40 - 4;
+      return Math.max(5.5, Math.floor(Math.min(base, avail / (str.length * 0.62)) * 2) / 2);
+    };
+    objects.push(Tx(o.title, 1.0, ground + 0.95, fit(o.title, 13), { weight: 800, fill: '#1d4ed8' }));
+    objects.push(Tx(o.sub, 1.0, ground + 1.3, fit(o.sub, 8), { fill: MID }));
+    return { page, objects, name: o.name };
+  };
+
 
   if (kind === 'retail') {
     const page = { w: U(12), h: U(8), bg: '#ffffff' };
@@ -2734,6 +3585,493 @@ function buildTemplate(kind) {
     return { page, objects, name: 'Hospital — Front Elevation (ACP facade)' };
   }
 
+  /* ============================ HOTEL ============================ */
+  if (kind === 'hotel1') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const RF = '#f1f5f9', RS = '#cbd5e1';
+    const objects = [
+      /* room floors */
+      Box(0, 0, 8, 7, RF, RS), Box(8, 0, 5, 7, RF, RS), Box(13, 0, 3, 7, RF, RS),
+      Box(16, 0, 2, 7, RF, RS), Box(18, 0, 6, 7, RF, RS),
+      Box(0, 9, 7, 7, RF, RS), Box(7, 9, 10, 7, RF, RS), Box(17, 9, 7, 7, RF, RS),
+      /* outer shell + main entrance */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),
+      Ac('wall', 0.1, 8, 16, 0.2, 90),
+      Ac('wall', 23.9, 8, 16, 0.2, 90),
+      Ac('wall', 5.5, 15.9, 11, 0.2, 0),
+      Ac('wall', 19, 15.9, 10, 0.2, 0),
+      A('opening', 11, 15.8, 3, 0.2),
+      A('ddoor', 11.5, 15, 1, 1),
+      /* corridor wall y7 — gaps3.5–4.5 ·10.5–11.5 ·14.5–15.5 ·16.5–17.5 ·21–22 */
+      Ac('wall', 1.75, 7, 3.5, 0.2, 0),
+      Ac('wall', 7.45, 7, 6.1, 0.2, 0),
+      Ac('wall', 12.95, 7, 3.1, 0.2, 0),
+      Ac('wall', 16, 7, 1, 0.2, 0),
+      Ac('wall', 19.25, 7, 3.5, 0.2, 0),
+      Ac('wall', 22.95, 7, 2.1, 0.2, 0),
+      A('door', 3.5, 6.5, 0.9, 0.9),
+      A('door', 10.5, 6.5, 0.9, 0.9),
+      A('opening', 14.5, 6.9, 1, 0.2),
+      A('opening', 16.5, 6.9, 1, 0.2),
+      A('door', 21, 6.5, 0.9, 0.9),
+      /* wall y9 — front office · LOBBY (open) · restaurant */
+      Ac('wall', 1.75, 9, 3.5, 0.2, 0),
+      Ac('wall', 5.7, 9, 2.6, 0.2, 0),
+      Ac('wall', 18.25, 9, 2.5, 0.2, 0),
+      Ac('wall', 22.2, 9, 3.6, 0.2, 0),
+      A('door', 3.5, 8.5, 0.9, 0.9),
+      A('opening', 7, 8.9, 10, 0.2),
+      A('door', 19.5, 8.5, 0.9, 0.9),
+      /* verticals */
+      Ac('wall', 8, 3.5, 7, 0.2, 90),
+      Ac('wall', 13, 3.5, 7, 0.2, 90),
+      Ac('wall', 16, 3.5, 7, 0.2, 90),
+      Ac('wall', 18, 3.5, 7, 0.2, 90),
+      Ac('wall', 7, 12.5, 7, 0.2, 90),
+      Ac('wall', 17, 12.5, 7, 0.2, 90),
+      /* ---- content ---- */
+      Ac('counter', 4, 1.2, 6, 0.8, 0),
+      Tx('KITCHEN', 2.7, 3.3, 11, { weight: 700 }),
+      Box(9, 1.4, 3.2, 1.5, '#e0f2fe', '#0284c7'),
+      A('officechair', 9.5, 3.2, 0.6, 0.6), A('officechair', 11.3, 3.2, 0.6, 0.6),
+      Tx('STAFF ROOM', 9, 5.5, 10, { weight: 700 }),
+      A('stairs', 13.2, 0.7, 2.6, 5.4),
+      Tx('STAIRS', 13.6, 6.3, 8.5, { weight: 700 }),
+      Box(16.3, 1.6, 1.4, 3, '#e2e8f0', '#94a3b8'),
+      Tx('LIFT', 16.35, 5.3, 8.5, { weight: 700 }),
+      Box(18.4, 0.5, 0.4, 5.8, '#fef3c7', '#d97706'),
+      Box(19.2, 0.5, 0.4, 5.8, '#fef3c7', '#d97706'),
+      Tx('STORE', 20.9, 3.3, 10, { weight: 700 }),
+      A('counter', 0.6, 13.6, 3.6, 0.9),
+      A('officechair', 1.7, 12.8, 0.6, 0.6),
+      Tx('FRONT OFFICE', 0.6, 11.3, 10, { weight: 700 }),
+      A('counter', 8, 9.8, 3, 0.9),
+      A('sofa', 9.4, 13.4, 2, 0.9), A('sofa', 12.4, 13.4, 2, 0.9),
+      A('plant', 15.9, 9.7, 0.55, 0.55), A('plant', 7.5, 15, 0.55, 0.55),
+      Tx('LOBBY + RECEPTION', 9.3, 12.3, 12, { weight: 700 }),
+      A('diningtable', 18.2, 10.6, 2.2, 1.7), A('diningtable', 21.2, 10.6, 2.2, 1.7),
+      A('diningtable', 18.2, 13.7, 2.2, 1.7), A('diningtable', 21.2, 13.7, 2.2, 1.7),
+      Tx('RESTAURANT', 18.7, 10.3, 10, { weight: 700 }),
+      Tx('ENTRANCE', 11.3, 14.7, 9, { fill: MID }),
+      Tx('HOTEL — GROUND FLOOR', 7.4, 15.6, 11, { weight: 800, fill: '#1d4ed8' }),
+    ];
+    return { page, objects, name: 'Hotel — Ground Floor (24×16 m)' };
+  }
+
+  if (kind === 'hotel2') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const RF = '#f1f5f9', RS = '#cbd5e1';
+    const room = (x, y, w, h, label, twin) => [
+      Box(x, y, w, h, RF, RS),
+      Box(x + 0.5, y + 0.6, 1.5, 2, '#dbeafe', '#2563eb'),
+      Box(x + 0.6, y + 0.7, 1.3, 0.4, '#eff6ff', '#93c5fd'),
+      twin ? Box(x + 2.2, y + 0.6, 1.5, 2, '#dbeafe', '#2563eb') : Box(x + w - 1.1, y + 0.5, 0.6, 1.8, '#e2e8f0', '#94a3b8'),
+      Tx(label, x + 0.4, y + 4.6, 9, { weight: 700 }),
+    ];
+    const objects = [
+      ...room(0, 0, 4.5, 7, 'ROOM101', false),
+      ...room(4.5, 0, 4.5, 7, 'ROOM102', true),
+      ...room(9, 0, 4, 7, 'ROOM103', false),
+      ...room(18, 0, 6, 7, 'ROOM104', true),
+      ...room(0, 9, 6, 7, 'ROOM105', false),
+      ...room(6, 9, 6, 7, 'ROOM106', true),
+      ...room(12, 9, 6, 7, 'ROOM107', false),
+      ...room(18, 9, 6, 7, 'ROOM108', true),
+      /* outer shell + stairs/lift openings (core aligned with ground floor) */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),
+      Ac('wall', 0.1, 8, 16, 0.2, 90),
+      Ac('wall', 23.9, 8, 16, 0.2, 90),
+      Ac('wall', 12, 15.9, 24, 0.2, 0),
+      Ac('wall', 1.75, 7, 3.5, 0.2, 0),
+      Ac('wall', 7.45, 7, 6.1, 0.2, 0),
+      Ac('wall', 12.95, 7, 3.1, 0.2, 0),
+      Ac('wall', 16, 7, 1, 0.2, 0),
+      Ac('wall', 19.25, 7, 3.5, 0.2, 0),
+      Ac('wall', 22.95, 7, 2.1, 0.2, 0),
+      A('door', 3.5, 6.5, 0.9, 0.9),
+      A('door', 10.5, 6.5, 0.9, 0.9),
+      A('opening', 14.5, 6.9, 1, 0.2),
+      A('opening', 16.5, 6.9, 1, 0.2),
+      A('door', 21, 6.5, 0.9, 0.9),
+      /* corridor wall y9 — doors to rooms */
+      Ac('wall', 1.25, 9, 2.5, 0.2, 0),
+      Ac('wall', 5.95, 9, 5.1, 0.2, 0),
+      Ac('wall', 11.95, 9, 5.1, 0.2, 0),
+      Ac('wall', 17.95, 9, 5.1, 0.2, 0),
+      Ac('wall', 22.7, 9, 2.6, 0.2, 0),
+      A('door', 2.5, 8.5, 0.9, 0.9),
+      A('door', 8.5, 8.5, 0.9, 0.9),
+      A('door', 14.5, 8.5, 0.9, 0.9),
+      A('door', 20.5, 8.5, 0.9, 0.9),
+      /* verticals */
+      Ac('wall', 4.5, 3.5, 7, 0.2, 90),
+      Ac('wall', 9, 3.5, 7, 0.2, 90),
+      Ac('wall', 13, 3.5, 7, 0.2, 90),
+      Ac('wall', 16, 3.5, 7, 0.2, 90),
+      Ac('wall', 18, 3.5, 7, 0.2, 90),
+      Ac('wall', 6, 12.5, 7, 0.2, 90),
+      Ac('wall', 12, 12.5, 7, 0.2, 90),
+      Ac('wall', 18, 12.5, 7, 0.2, 90),
+      /* core (same x as ground floor) */
+      A('stairs', 13.2, 0.7, 2.6, 5.4),
+      Tx('STAIRS', 13.6, 6.3, 8.5, { weight: 700 }),
+      Box(16.3, 1.6, 1.4, 3, '#e2e8f0', '#94a3b8'),
+      Tx('LIFT', 16.35, 5.3, 8.5, { weight: 700 }),
+      Tx('HOTEL — FIRST FLOOR', 0.4, 8.6, 11, { weight: 800, fill: '#1d4ed8' }),
+    ];
+    return { page, objects, name: 'Hotel — First Floor (24×16 m)' };
+  }
+
+  if (kind === 'hotel3') return frontElev({
+    name: 'Hotel — Front Elevation (2 floors)',
+    wm: 16, hm: 10.4, floors: 2, brand: 'GRAND HOTEL',
+    title: 'HOTEL — FRONT ELEVATION (2 FLOORS)',
+    sub: 'ACP cladding · sign board4.8×1.1 m · glass lobby + fascia · sizes in mm',
+    glow: 'RECEPTION 24×7', left: 'glazing', right: 'glazing', acp: true, wn: 5, sw: 4.8, ew: 3.2,
+  });
+
+  /* ============================ SCHOOL ============================ */
+  if (kind === 'school1') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const RF = '#f1f5f9', RS = '#cbd5e1';
+    const desks = (x, y, cols, rows) => {
+      const out = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+        out.push(Box(x + c * 1.7, y + r * 1.6, 1.2, 0.7, '#e0f2fe', '#0284c7'));
+      return out;
+    };
+    const objects = [
+      Box(0, 0, 6, 7, RF, RS), Box(6, 0, 6, 7, RF, RS), Box(12, 0, 5, 7, RF, RS), Box(17, 0, 7, 7, RF, RS),
+      Box(0, 9, 10, 7, RF, RS), Box(10, 9, 3, 7, RF, RS), Box(13, 9, 2, 7, RF, RS), Box(15, 9, 9, 7, RF, RS),
+      /* outer shell + entrance */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),
+      Ac('wall', 0.1, 8, 16, 0.2, 90),
+      Ac('wall', 23.9, 8, 16, 0.2, 90),
+      Ac('wall', 2, 15.9, 4, 0.2, 0),
+      Ac('wall', 15.5, 15.9, 9, 0.2, 0),
+      A('opening', 4, 15.8, 3, 0.2),
+      /* corridor wall y7 — gaps2.5–3.4 ·8.5–9.4 ·14–14.9 ·20.5–21.4 */
+      Ac('wall', 1.25, 7, 2.5, 0.2, 0),
+      Ac('wall', 5.95, 7, 5.1, 0.2, 0),
+      Ac('wall', 11.95, 7, 4.1, 0.2, 0),
+      Ac('wall', 17.7, 7, 5.6, 0.2, 0),
+      Ac('wall', 22.7, 7, 2.6, 0.2, 0),
+      A('door', 2.5, 6.5, 0.9, 0.9),
+      A('door', 8.5, 6.5, 0.9, 0.9),
+      A('door', 14, 6.5, 0.9, 0.9),
+      A('door', 20.5, 6.5, 0.9, 0.9),
+      /* wall y9 — hall · stairs · lift · class-3 */
+      Ac('wall', 2, 9, 4, 0.2, 0),
+      Ac('wall', 7.95, 9, 6.1, 0.2, 0),
+      Ac('wall', 12.7, 9, 1.6, 0.2, 0),
+      Ac('wall', 16.7, 9, 4.6, 0.2, 0),
+      Ac('wall', 21.95, 9, 4.1, 0.2, 0),
+      A('door', 4, 8.5, 0.9, 0.9),
+      A('opening', 11, 8.9, 0.9, 0.2),
+      A('opening', 13.5, 8.9, 0.9, 0.2),
+      A('door', 19, 8.5, 0.9, 0.9),
+      /* verticals */
+      Ac('wall', 6, 3.5, 7, 0.2, 90),
+      Ac('wall', 12, 3.5, 7, 0.2, 90),
+      Ac('wall', 17, 3.5, 7, 0.2, 90),
+      Ac('wall', 10, 12.5, 7, 0.2, 90),
+      Ac('wall', 15, 12.5, 7, 0.2, 90),
+      /* ---- content ---- */
+      ...desks(0.8, 1, 3, 2),
+      Tx('CLASS-1', 1.7, 5.6, 11, { weight: 700 }),
+      ...desks(6.8, 1, 3, 2),
+      Tx('CLASS-2', 7.7, 5.6, 11, { weight: 700 }),
+      A('desk', 12.8, 1, 1.6, 1), A('officechair', 13.4, 2.2, 0.6, 0.6),
+      A('sofa', 15.2, 4.4, 1.6, 0.8),
+      Tx('PRINCIPAL', 12.7, 3.6, 10, { weight: 700 }),
+      Box(18, 1.4, 4.4, 1.5, '#e0f2fe', '#0284c7'),
+      A('officechair', 18.6, 3.2, 0.6, 0.6), A('officechair', 21.4, 3.2, 0.6, 0.6),
+      Tx('STAFF ROOM', 18.4, 5.6, 10, { weight: 700 }),
+      /* hall + core */
+      Box(1.5, 11, 3, 0.8, '#fef3c7', '#d97706'), Box(5.5, 11, 3, 0.8, '#fef3c7', '#d97706'),
+      Tx('ASSEMBLY HALL', 2.4, 13.6, 12, { weight: 700 }),
+      A('stairs', 10.2, 10.2, 2.6, 4.4),
+      Tx('STAIRS', 10.5, 15.4, 8.5, { weight: 700 }),
+      Box(13.2, 10.6, 1.6, 2.6, '#e2e8f0', '#94a3b8'),
+      Tx('LIFT', 13.25, 14.4, 8.5, { weight: 700 }),
+      ...desks(15.8, 10, 4, 2),
+      Tx('CLASS-3', 18.4, 15.2, 11, { weight: 700 }),
+      Tx('SCHOOL — GROUND FLOOR', 15.4, 8.6, 11, { weight: 800, fill: '#1d4ed8' }),
+    ];
+    return { page, objects, name: 'School — Ground Floor (24×16 m)' };
+  }
+
+  if (kind === 'school2') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const RF = '#f1f5f9', RS = '#cbd5e1';
+    const desks = (x, y, cols, rows) => {
+      const out = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
+        out.push(Box(x + c * 1.7, y + r * 1.6, 1.2, 0.7, '#e0f2fe', '#0284c7'));
+      return out;
+    };
+    const objects = [
+      Box(0, 0, 8, 7, RF, RS), Box(8, 0, 7, 7, RF, RS), Box(15, 0, 9, 7, RF, RS),
+      Box(0, 9, 10, 7, RF, RS), Box(10, 9, 5, 7, RF, RS), Box(15, 9, 9, 7, RF, RS),
+      /* outer shell */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),
+      Ac('wall', 0.1, 8, 16, 0.2, 90),
+      Ac('wall', 23.9, 8, 16, 0.2, 90),
+      Ac('wall', 12, 15.9, 24, 0.2, 0),
+      /* corridor wall y7 — library · lab · computer lab */
+      Ac('wall', 1.75, 7, 3.5, 0.2, 0),
+      Ac('wall', 7.45, 7, 6.1, 0.2, 0),
+      Ac('wall', 14.45, 7, 4.1, 0.2, 0),
+      Ac('wall', 20.35, 7, 3.6, 0.2, 0),
+      A('door', 3.5, 6.5, 0.9, 0.9),
+      A('door', 11, 6.5, 0.9, 0.9),
+      A('door', 19, 6.5, 0.9, 0.9),
+      /* wall y9 — class-4 · core · class-5 */
+      Ac('wall', 2, 9, 4, 0.2, 0),
+      Ac('wall', 7.95, 9, 6.1, 0.2, 0),
+      Ac('wall', 12.7, 9, 1.6, 0.2, 0),
+      Ac('wall', 16.7, 9, 4.6, 0.2, 0),
+      Ac('wall', 21.95, 9, 4.1, 0.2, 0),
+      A('door', 4, 8.5, 0.9, 0.9),
+      A('opening', 11, 8.9, 0.9, 0.2),
+      A('opening', 13.5, 8.9, 0.9, 0.2),
+      A('door', 19, 8.5, 0.9, 0.9),
+      /* verticals */
+      Ac('wall', 8, 3.5, 7, 0.2, 90),
+      Ac('wall', 15, 3.5, 7, 0.2, 90),
+      Ac('wall', 10, 12.5, 7, 0.2, 90),
+      Ac('wall', 15, 12.5, 7, 0.2, 90),
+      /* ---- content ---- */
+      A('shelfunit', 0.5, 0.6, 1.4, 5.4), A('shelfunit', 2.4, 0.6, 1.4, 5.4),
+      A('shelfunit', 4.3, 0.6, 1.4, 5.4),
+      Box(6.2, 2.4, 1.4, 2.4, '#fef3c7', '#d97706'),
+      Tx('LIBRARY', 6.1, 5.8, 11, { weight: 700 }),
+      Ac('counter', 11.5, 2, 5, 0.9, 0),
+      Ac('counter', 11.5, 4.4, 5, 0.9, 0),
+      Tx('SCIENCE LAB', 11.6, 6.1, 10, { weight: 700 }),
+      ...desks(15.8, 1, 4, 2),
+      Box(21.6, 1, 1.8, 1.1, '#0f172b', '#334155', 2),
+      Tx('COMPUTER LAB', 16.4, 5.6, 10, { weight: 700 }),
+      ...desks(1, 10, 5, 2),
+      Tx('CLASS-4', 3.6, 15.2, 11, { weight: 700 }),
+      /* core — same x as ground floor */
+      A('stairs', 10.2, 10.2, 2.6, 4.4),
+      Tx('STAIRS', 10.5, 15.4, 8.5, { weight: 700 }),
+      Box(13.2, 10.6, 1.6, 2.6, '#e2e8f0', '#94a3b8'),
+      Tx('LIFT', 13.25, 14.4, 8.5, { weight: 700 }),
+      ...desks(15.8, 10, 4, 2),
+      Tx('CLASS-5', 18.4, 15.2, 11, { weight: 700 }),
+      Tx('SCHOOL — FIRST FLOOR', 15.4, 8.6, 11, { weight: 800, fill: '#1d4ed8' }),
+    ];
+    return { page, objects, name: 'School — First Floor (24×16 m)' };
+  }
+
+  if (kind === 'school3') return frontElev({
+    name: 'School — Front Elevation',
+    wm: 16, hm: 7.6, floors: 1, brand: 'CITY PUBLIC SCHOOL',
+    title: 'SCHOOL — FRONT ELEVATION',
+    sub: 'Sign board + glazing · entrance + canopy · window row · sizes in mm',
+    glow: 'ADMISSIONS OPEN', left: 'glazing', right: 'glazing', acp: false, wn: 6, sw: 5.6, ew: 3.0,
+  });
+
+  /* ============================ BANK ============================ */
+  if (kind === 'bank1') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const RF = '#f1f5f9', RS = '#cbd5e1';
+    const objects = [
+      Box(0, 0, 5, 7, RF, RS), Box(5, 0, 5, 7, RF, RS), Box(10, 0, 6, 7, RF, RS),
+      Box(16, 0, 3, 7, RF, RS), Box(19, 0, 2, 7, RF, RS), Box(21, 0, 3, 7, RF, RS),
+      Box(0, 9, 5, 7, RF, RS), Box(5, 9, 14, 7, RF, RS), Box(19, 9, 5, 7, RF, RS),
+      /* outer shell + entrance */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),
+      Ac('wall', 0.1, 8, 16, 0.2, 90),
+      Ac('wall', 23.9, 8, 16, 0.2, 90),
+      Ac('wall', 5.5, 15.9, 11, 0.2, 0),
+      Ac('wall', 19, 15.9, 10, 0.2, 0),
+      A('opening', 11, 15.8, 3, 0.2),
+      A('ddoor', 11.5, 15, 1, 1),
+      /* corridor wall y7 */
+      Ac('wall', 1, 7, 2, 0.2, 0),
+      Ac('wall', 4.95, 7, 4.1, 0.2, 0),
+      Ac('wall', 10.45, 7, 5.1, 0.2, 0),
+      Ac('wall', 15.2, 7, 2.6, 0.2, 0),
+      Ac('wall', 18.45, 7, 2.1, 0.2, 0),
+      Ac('wall', 21.2, 7, 1.6, 0.2, 0),
+      Ac('wall', 23.45, 7, 1.1, 0.2, 0),
+      A('door', 2, 6.5, 0.9, 0.9),
+      A('door', 7, 6.5, 0.9, 0.9),
+      A('door', 13, 6.5, 0.9, 0.9),
+      A('opening', 16.5, 6.9, 0.9, 0.2),
+      A('opening', 19.5, 6.9, 0.9, 0.2),
+      A('door', 22, 6.5, 0.9, 0.9),
+      /* wall y9 — deposit · banking hall · waiting */
+      Ac('wall', 1, 9, 2, 0.2, 0),
+      Ac('wall', 4.95, 9, 4.1, 0.2, 0),
+      Ac('wall', 14.45, 9, 13.1, 0.2, 0),
+      Ac('wall', 22.95, 9, 2.1, 0.2, 0),
+      A('door', 2, 8.5, 0.9, 0.9),
+      A('door', 7, 8.5, 0.9, 0.9),
+      A('door', 21, 8.5, 0.9, 0.9),
+      /* verticals */
+      Ac('wall', 5, 3.5, 7, 0.2, 90),
+      Ac('wall', 10, 3.5, 7, 0.2, 90),
+      Ac('wall', 16, 3.5, 7, 0.2, 90),
+      Ac('wall', 19, 3.5, 7, 0.2, 90),
+      Ac('wall', 21, 3.5, 7, 0.2, 90),
+      Ac('wall', 5, 12.5, 7, 0.2, 90),
+      Ac('wall', 19, 12.5, 7, 0.2, 90),
+      /* ---- content ---- */
+      Box(0.5, 0.5, 4, 6, '#fef9c3', '#ca8a04', 4),
+      Box(1.3, 1.5, 2.2, 2.2, '#fde68a', '#b45309'),
+      Tx('VAULT', 1.4, 5.2, 10, { weight: 700 }),
+      A('desk', 5.8, 1, 1.6, 1), A('officechair', 6.4, 2.2, 0.6, 0.6),
+      A('sofa', 8, 4.6, 1.6, 0.8),
+      Tx('MANAGER', 5.7, 3.8, 10, { weight: 700 }),
+      Box(10.8, 1.2, 1.6, 1, '#e0f2fe', '#0284c7'), Box(13, 1.2, 1.6, 1, '#e0f2fe', '#0284c7'),
+      Box(10.8, 3.4, 1.6, 1, '#e0f2fe', '#0284c7'), Box(13, 3.4, 1.6, 1, '#e0f2fe', '#0284c7'),
+      Tx('BACK OFFICE', 11.4, 5.8, 10, { weight: 700 }),
+      A('stairs', 16.2, 0.7, 2.6, 5.4),
+      Tx('STAIRS', 16.5, 6.3, 8.5, { weight: 700 }),
+      Box(19.2, 1.6, 1.4, 3, '#e2e8f0', '#94a3b8'),
+      Tx('LIFT', 19.2, 5.3, 8.5, { weight: 700 }),
+      Box(21.4, 0.6, 0.4, 5.6, '#fef3c7', '#d97706'), Box(22.2, 0.6, 0.4, 5.6, '#fef3c7', '#d97706'),
+      Tx('RECORDS', 21.4, 6.4, 8.5, { weight: 700 }),
+      A('counter', 0.6, 13.8, 3.6, 0.9),
+      Tx('DEPOSIT / CHEQUE', 0.5, 11.4, 9, { weight: 700 }),
+      Box(6, 9.5, 2.4, 0.9, '#e0f2fe', '#0284c7'),
+      Box(9, 9.5, 2.4, 0.9, '#e0f2fe', '#0284c7'),
+      Box(12, 9.5, 2.4, 0.9, '#e0f2fe', '#0284c7'),
+      Box(15, 9.5, 2.4, 0.9, '#e0f2fe', '#0284c7'),
+      Tx('CASH COUNTERS ×4', 6.4, 11.6, 10, { weight: 700, fill: '#1d4ed8' }),
+      A('sofa', 6, 13.6, 2, 0.9), A('sofa', 9, 13.6, 2, 0.9),
+      A('plant', 17.6, 14.8, 0.55, 0.55),
+      Tx('WAITING QUEUE', 12.6, 14.4, 9, { fill: MID }),
+      Box(21.8, 9.6, 1.6, 1.1, '#f1f5f9', '#64748b', 2),
+      Tx('ATM', 22.2, 11.6, 9, { weight: 700 }),
+      A('sofa', 19.6, 13.4, 2, 0.9),
+      Tx('WAITING', 20.4, 12.6, 10, { weight: 700 }),
+      Tx('BANK — GROUND FLOOR', 5.6, 15.6, 11, { weight: 800, fill: '#1d4ed8' }),
+    ];
+    return { page, objects, name: 'Bank — Ground Floor (24×16 m)' };
+  }
+
+  if (kind === 'bank2') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const RF = '#f1f5f9', RS = '#cbd5e1';
+    const desks4 = (x, y) => [
+      Box(x, y, 1.6, 1, '#e0f2fe', '#0284c7'), Box(x + 2.2, y, 1.6, 1, '#e0f2fe', '#0284c7'),
+      Box(x, y + 2.2, 1.6, 1, '#e0f2fe', '#0284c7'), Box(x + 2.2, y + 2.2, 1.6, 1, '#e0f2fe', '#0284c7'),
+    ];
+    const objects = [
+      Box(0, 0, 10, 7, RF, RS), Box(10, 0, 6, 7, RF, RS), Box(16, 0, 3, 7, RF, RS),
+      Box(19, 0, 2, 7, RF, RS), Box(21, 0, 3, 7, RF, RS),
+      Box(0, 9, 12, 7, RF, RS), Box(12, 9, 6, 7, RF, RS), Box(18, 9, 6, 7, RF, RS),
+      /* outer shell */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),
+      Ac('wall', 0.1, 8, 16, 0.2, 90),
+      Ac('wall', 23.9, 8, 16, 0.2, 90),
+      Ac('wall', 12, 15.9, 24, 0.2, 0),
+      /* corridor wall y7 */
+      Ac('wall', 2, 7, 4, 0.2, 0),
+      Ac('wall', 8.45, 7, 3.1, 0.2, 0),
+      Ac('wall', 13.45, 7, 2.1, 0.2, 0),
+      Ac('wall', 15.2, 7, 2.6, 0.2, 0),
+      Ac('wall', 18.45, 7, 2.1, 0.2, 0),
+      Ac('wall', 21.2, 7, 1.6, 0.2, 0),
+      Ac('wall', 23.45, 7, 1.1, 0.2, 0),
+      A('door', 4, 6.5, 0.9, 0.9),
+      A('door', 11, 6.5, 0.9, 0.9),
+      A('opening', 16.5, 6.9, 0.9, 0.2),
+      A('opening', 19.5, 6.9, 0.9, 0.2),
+      A('door', 22, 6.5, 0.9, 0.9),
+      /* wall y9 — conference · staff · office-2 */
+      Ac('wall', 2, 9, 4, 0.2, 0),
+      Ac('wall', 9.45, 9, 5.1, 0.2, 0),
+      Ac('wall', 17.45, 9, 3.1, 0.2, 0),
+      Ac('wall', 22.45, 9, 2.1, 0.2, 0),
+      A('door', 4, 8.5, 0.9, 0.9),
+      A('door', 15, 8.5, 0.9, 0.9),
+      A('door', 21, 8.5, 0.9, 0.9),
+      /* verticals */
+      Ac('wall', 10, 3.5, 7, 0.2, 90),
+      Ac('wall', 16, 3.5, 7, 0.2, 90),
+      Ac('wall', 19, 3.5, 7, 0.2, 90),
+      Ac('wall', 21, 3.5, 7, 0.2, 90),
+      Ac('wall', 12, 12.5, 7, 0.2, 90),
+      Ac('wall', 18, 12.5, 7, 0.2, 90),
+      /* ---- content ---- */
+      ...desks4(1, 1), ...desks4(5.6, 1),
+      Tx('ADMIN', 4.4, 5.8, 11, { weight: 700 }),
+      Box(10.8, 1.2, 1.6, 1, '#e0f2fe', '#0284c7'), Box(13, 1.2, 1.6, 1, '#e0f2fe', '#0284c7'),
+      Box(10.8, 3.4, 1.6, 1, '#e0f2fe', '#0284c7'),
+      Tx('DEPARTMENT-1', 10.7, 5.8, 10, { weight: 700 }),
+      /* core — same x as ground floor */
+      A('stairs', 16.2, 0.7, 2.6, 5.4),
+      Tx('STAIRS', 16.5, 6.3, 8.5, { weight: 700 }),
+      Box(19.2, 1.6, 1.4, 3, '#e2e8f0', '#94a3b8'),
+      Tx('LIFT', 19.2, 5.3, 8.5, { weight: 700 }),
+      Box(21.4, 0.6, 0.4, 5.6, '#fef3c7', '#d97706'), Box(22.2, 0.6, 0.4, 5.6, '#fef3c7', '#d97706'),
+      Tx('RECORDS', 21.4, 6.4, 8.5, { weight: 700 }),
+      A('meetingtable', 2, 11, 5, 3),
+      A('officechair', 2.6, 10.2, 0.6, 0.6), A('officechair', 5.4, 10.2, 0.6, 0.6),
+      A('officechair', 2.6, 14.2, 0.6, 0.6), A('officechair', 5.4, 14.2, 0.6, 0.6),
+      Tx('CONFERENCE', 3.4, 15.4, 11, { weight: 700 }),
+      Box(13, 11, 4.4, 1.5, '#e0f2fe', '#0284c7'),
+      A('officechair', 13.6, 12.8, 0.6, 0.6), A('officechair', 16, 12.8, 0.6, 0.6),
+      Tx('STAFF ROOM', 13.6, 15.4, 10, { weight: 700 }),
+      ...desks4(19, 10.4),
+      Tx('OFFICE-2', 20.2, 15.4, 10, { weight: 700 }),
+      Tx('BANK — FIRST FLOOR', 0.4, 8.6, 11, { weight: 800, fill: '#1d4ed8' }),
+    ];
+    return { page, objects, name: 'Bank — First Floor (24×16 m)' };
+  }
+
+  if (kind === 'bank3') return frontElev({
+    name: 'Bank — Front Elevation (2 floors)',
+    wm: 16, hm: 10.4, floors: 2, brand: 'NATIONAL BANK',
+    title: 'BANK — FRONT ELEVATION (2 FLOORS)',
+    sub: 'ACP cladding · security glazing · sign board + fascia · sizes in mm',
+    glow: 'ATM 24×7', left: 'glazing', right: 'glazing', acp: true, wn: 5, sw: 5.0, ew: 2.8,
+  });
+
+  /* ==================== BRANDED SHOP FRONTS ==================== */
+  if (kind === 'restfront') return frontElev({
+    name: 'Restaurant — Front Elevation',
+    wm: 12, hm: 6.6, floors: 1, brand: 'SPICE GARDEN',
+    title: 'RESTAURANT — FRONT ELEVATION',
+    sub: 'Fascia sign + glass dining front · glow board · sizes in mm',
+    glow: 'OPEN 11AM–11PM', left: 'glazing', right: 'glazing', leftSign: 'PURE VEG',
+    acp: false, wn: 4, sw: 4.6, ew: 2.6,
+  });
+
+  if (kind === 'salonfront') return frontElev({
+    name: 'Salon — Front Elevation',
+    wm: 8, hm: 6.6, floors: 1, brand: 'STYLE STUDIO',
+    title: 'SALON — FRONT ELEVATION',
+    sub: 'Unisex salon · backlit sign + display glazing · sizes in mm',
+    glow: 'WALK-INS WELCOME', left: 'glazing', right: 'glazing',
+    acp: false, wn: 3, sw: 3.6, ew: 2.2,
+  });
+
+  if (kind === 'retailfront') return frontElev({
+    name: 'Retail Showroom — Front Elevation',
+    wm: 12, hm: 7.8, floors: 2, brand: 'FASHION STORE',
+    title: 'RETAIL SHOWROOM — FRONT ELEVATION',
+    sub: 'Shutter + display glazing · sign board + glow · sizes in mm',
+    glow: 'SEASON SALE', left: 'shutter', right: 'glazing', leftSign: 'NEW ARRIVALS',
+    acp: false, wn: 4, sw: 4.6, ew: 2.6,
+  });
+
+  if (kind === 'groceryfront') return frontElev({
+    name: 'Grocery Store — Front Elevation',
+    wm: 10, hm: 6.6, floors: 1, brand: 'SUPER MART',
+    title: 'GROCERY STORE — FRONT ELEVATION',
+    sub: 'Shutter + glazing · daily-need sign board · sizes in mm',
+    glow: 'OPEN 24×7', left: 'shutter', right: 'glazing',
+    acp: false, wn: 3, sw: 4.0, ew: 2.4,
+  });
+
+
   /* blank */
   return {
     page: { w: U(12), h: U(8), bg: '#ffffff' },
@@ -2769,5 +4107,18 @@ const TEMPLATES = [
   { id: 'hosp2', name: 'Hospital — First Floor (24×16 m)', desc: 'Male/female wards (8 beds each), ICU, recovery' },
   { id: 'hosp3', name: 'Hospital — Second Floor (24×16 m)', desc: '2 operation theatres, sterile, admin, conference' },
   { id: 'hosp4', name: 'Hospital — Front Elevation (3 floors)', desc: 'Sign board + ACP cladding facade, fascia, glazing' },
+  { id: 'hotel1', name: 'Hotel — Ground Floor (24×16 m)', desc: 'Lobby + reception, restaurant, kitchen, front office' },
+  { id: 'hotel2', name: 'Hotel — First Floor (24×16 m)', desc: '8 guest rooms (double/twin), stairs + lift core' },
+  { id: 'hotel3', name: 'Hotel — Front Elevation (2 floors)', desc: 'Grand Hotel sign board, ACP, glass lobby' },
+  { id: 'school1', name: 'School — Ground Floor (24×16 m)', desc: 'Class ×2, principal, staff, assembly hall' },
+  { id: 'school2', name: 'School — First Floor (24×16 m)', desc: 'Library, science + computer labs, class ×2' },
+  { id: 'school3', name: 'School — Front Elevation', desc: 'School sign board, admissions glow, glazing' },
+  { id: 'bank1', name: 'Bank — Ground Floor (24×16 m)', desc: 'Vault, manager, cash counters ×4, waiting, ATM' },
+  { id: 'bank2', name: 'Bank — First Floor (24×16 m)', desc: 'Admin, departments, conference, records' },
+  { id: 'bank3', name: 'Bank — Front Elevation (2 floors)', desc: 'Bank sign board, security glazing, ACP' },
+  { id: 'restfront', name: 'Restaurant — Front Elevation', desc: 'Branded fascia + dining glazing + glow board' },
+  { id: 'salonfront', name: 'Salon — Front Elevation', desc: 'Salon sign + display glass + walk-ins glow' },
+  { id: 'retailfront', name: 'Retail Showroom — Front Elevation', desc: 'Shutter + display glazing + sale glow' },
+  { id: 'groceryfront', name: 'Grocery Store — Front Elevation', desc: 'Shutter + 24×7 sign board front' },
   { id: 'blank', name: 'Blank Canvas', desc: 'Start from an empty 12×8 m page' },
 ];

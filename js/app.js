@@ -32,7 +32,8 @@ const state = {
   pan: { x: 0, y: 0 },
   grid: true,
   snap: true,
-  unit: 'm',               // display unit: m | ft | in | mm (internal stays px @40/m)
+  alignTo: 'sel',         // alignment target: sel = selection group · page = page edges
+  unit: 'in',              // display unit: in | m | ft | mm (default INCHES — internal stays px @40/m)
   marquee: null,
   gesture: null,
   guides: [],              // smart alignment guides shown while dragging
@@ -370,7 +371,7 @@ function renderStatus() {
 }
 /* contextual status-bar hint per tool */
 const TIPS = {
-  select: 'Wheel = zoom · Space+drag = pan · Shift+click = multi · Pink line = smart align',
+  select: 'Wheel = zoom · Space+drag = pan · Shift+click = multi · Pink line = smart align · Ctrl+Alt+L/R/T/B/H/M align',
   rect: 'Drag to draw a box · Shift = square · R',
   ellipse: 'Drag to draw a circle · Shift = perfect circle · C',
   line: 'Drag to draw a line · Shift = 45° steps · L',
@@ -569,6 +570,8 @@ function areaToUnitStr(m2) {
   return rdp(a, dp) + ' ' + unitLabel() + '²';
 }
 function fm(v) { return pxToUnit(v); }        // input-value helper (unit-aware)
+/* quick-size chip numbers: whole inches in 'in' mode, unit dp elsewhere */
+function chipN(mVal) { return state.unit === 'in' ? Math.round(mToUnit(mVal)) : mToUnit(mVal); }
 
 function typeName(o) {
   return { rect: 'Rectangle', ellipse: 'Circle / Oval', line: 'Line / Wall', text: 'Text', path: 'Shape (ungrouped part)', image: 'Image / Logo', asset: (ASSET_MAP[o.assetId] || {}).name || 'Item' }[o.type] || 'Object';
@@ -617,10 +620,10 @@ function renderProps() {
       <div class="p-body">
         <div class="p-label">Quick sizes</div>
         <div class="chips">
-          <button class="chip" data-page="12x8">Shop ${mToUnit(12)}×${mToUnit(8)}</button>
-          <button class="chip" data-page="10x7">Store ${mToUnit(10)}×${mToUnit(7)}</button>
-          <button class="chip" data-page="8x6">Room ${mToUnit(8)}×${mToUnit(6)}</button>
-          <button class="chip" data-page="6.4x4">Front ${mToUnit(6.4)}×${mToUnit(4)}</button>
+          <button class="chip" data-page="12x8">Shop ${chipN(12)}×${chipN(8)}</button>
+          <button class="chip" data-page="10x7">Store ${chipN(10)}×${chipN(7)}</button>
+          <button class="chip" data-page="8x6">Room ${chipN(8)}×${chipN(6)}</button>
+          <button class="chip" data-page="6.4x4">Front ${chipN(6.4)}×${chipN(4)}</button>
           <button class="chip" data-page="1.8288x0.9144">Flex 6×3 ft</button>
           <button class="chip" data-page="2.4384x1.2192">Board 8×4 ft</button>
         </div>
@@ -638,6 +641,7 @@ function renderProps() {
         <p><b>2.</b> Drag to move · corner dots resize · orange dot rotates.</p>
         <p><b>3.</b> Double-click any text to edit it.</p>
         <p><b>4.</b> <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove.</p>
+        <p><b>📐</b> Grid + snap = <b>1 inch</b> — shapes hamesha 1 in par align.</p>
         <button class="btn wide" data-cmd="help">Open full help</button>
       </div>`;
     return;
@@ -718,8 +722,14 @@ function renderProps() {
     </div>`;
 
   if (ids.length >= 1) {
-    const pg = ids.length === 1;   // single selection aligns to the page
-    const t = (label) => pg ? `${label} to page / पेज तक` : label;
+    const single = ids.length === 1;
+    const pg = single || state.alignTo === 'page';   // page target: single OR ⬜ Page mode
+    const t = (label) => pg ? `${label} to page / पेज तक` : `${label} / ग्रुप तक`;
+    /* alignment target — professional relative-to toggle */
+    html += `<div class="btnrow">
+      <button class="btn${!single && state.alignTo === 'sel' ? ' active' : ''}" data-alignto="sel" ${single ? 'disabled' : ''} title="Align to selection group / चुने हुए ग्रुप तक">▣ Group</button>
+      <button class="btn${pg ? ' active' : ''}" data-alignto="page" title="Align to page / पेज तक">⬜ Page</button>
+    </div>`;
     html += `<div class="btnrow">
       <button class="btn sq" data-align="l" title="${t('Align left')}">⇤</button>
       <button class="btn sq" data-align="h" title="${t('Align centre')}">↔</button>
@@ -1130,8 +1140,8 @@ function alignSel(kind) {
     toast('Distributed evenly ✓ / बराबर गैप');
     return;
   }
-  /* one object → align to the page; several → align within the group */
-  const u = state.sel.size === 1
+  /* single → page; ⬜ Page mode → page; otherwise ▣ Group (selection AABB) */
+  const u = (state.sel.size === 1 || state.alignTo === 'page')
     ? { x: 0, y: 0, w: state.page.w, h: state.page.h }
     : selAABB();
   [...state.sel].forEach((id) => {
@@ -1146,6 +1156,7 @@ function alignSel(kind) {
   });
   pushUndo(before);
   renderAll();
+  toast('Aligned ✓ / अलाइन');
 }
 
 /* ============================================================
@@ -2082,6 +2093,72 @@ function exportJPG() {
   img.src = url;
 }
 
+/* ---------- PDF export — zero-dep: JPEG embedded in a minimal PDF ----------
+   Rasterise the export SVG → JPEG → single-page PDF (DCTDecode XObject). */
+function buildPDFBytes(jpegB64, iw, ih, pw, ph) {
+  const bin = atob(jpegB64);
+  const jpg = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) jpg[i] = bin.charCodeAt(i);
+  const enc = (str) => {
+    const u = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 0xff;
+    return u;
+  };
+  const parts = [];
+  const offs = [];
+  let pos = 0;
+  const put = (u) => { parts.push(u); pos += u.length; };
+  const putStr = (str) => put(enc(str));
+  putStr('%PDF-1.4\n');
+  offs[1] = pos;
+  putStr('1 0 obj\n<< /Type /Catalog /Pages2 0 R >>\nendobj\n');
+  offs[2] = pos;
+  putStr('2 0 obj\n<< /Type /Pages /Kids[3 0 R] /Count1 >>\nendobj\n');
+  offs[3] = pos;
+  putStr(`3 0 obj\n<< /Type /Page /Parent2 0 R /MediaBox[00 ${f(pw)} ${f(ph)}] /Resources<< /XObject<< /Im04 0 R >> >> /Contents5 0 R >>\nendobj\n`);
+  offs[4] = pos;
+  putStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+  put(jpg);
+  putStr('\nendstream\nendobj\n');
+  const content = `q\n${f(pw)}0 0 ${f(ph)}0 0 cm\n/Im0 Do\nQ\n`;
+  offs[5] = pos;
+  putStr(`5 0 obj\n<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+  const xrefPos = pos;
+  let xref = 'xref\n06\n000000000065535 f \n';
+  for (let n = 1; n <= 5; n++) xref += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  putStr(xref);
+  putStr(`trailer\n<< /Size6 /Root1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+  const out = new Uint8Array(pos);
+  let o = 0;
+  for (const part of parts) { out.set(part, o); o += part.length; }
+  return out;
+}
+function exportPDF() {
+  const { w, h, bg } = state.page;
+  const scale = clamp(1600 / w, 2, 6);
+  const svgStr = buildExportSVG();
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg || '#ffffff';   /* JPEG has no alpha — white base */
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const dataUrl = c.toDataURL('image/jpeg', 0.92);
+    const bytes = buildPDFBytes(dataUrl.slice(dataUrl.indexOf(',') + 1),
+      c.width, c.height, w * 0.75, h * 0.75);
+    download(new Blob([bytes], { type: 'application/pdf' }), `layoutbuddy-${stamp()}.pdf`);
+    toast('PDF downloaded ✓');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('PDF export failed'); };
+  img.src = url;
+}
+
 /* ---------- image / logo import (local file only — zero network) ---------- */
 function importImageFile() {
   const el = $('#imgInput');
@@ -2125,7 +2202,7 @@ function initImageImport() {
 }
 initImageImport();
 function saveJSON() {
-  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, page: state.page, objects: state.objects };
+  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, alignTo: state.alignTo, page: state.page, objects: state.objects };
   download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `layoutbuddy-${stamp()}.json`);
   toast('Project saved ✓');
 }
@@ -2171,6 +2248,7 @@ fileInput.addEventListener('change', () => {
         .filter((o) => o.type !== 'asset' || ASSET_MAP[o.assetId]);
       state.sel.clear();
       state.unit = UNITS[d.unit] ? d.unit : 'm';
+      state.alignTo = d.alignTo === 'page' ? 'page' : 'sel';
       const us = $('#unitSel');
       if (us) us.value = state.unit;
       bumpUid();
@@ -2198,6 +2276,7 @@ function runCmd(cmd) {
     case 'copy': copySel(); break;
     case 'paste': pasteClip(); break;
     case 'svg': exportSVG(); break;
+    case 'pdf': exportPDF(); break;
     case 'imgimport': importImageFile(); break;
     case 'group': groupSel(); break;
     case 'fliph': flipSel('h'); break;
@@ -2243,6 +2322,14 @@ document.addEventListener('click', (e) => {
 
   const alignBtn = e.target.closest('[data-align]');
   if (alignBtn) { alignSel(alignBtn.dataset.align); alignBtn.blur(); return; }
+
+  const alignToBtn = e.target.closest('[data-alignto]');
+  if (alignToBtn) {
+    state.alignTo = alignToBtn.dataset.alignto === 'page' ? 'page' : 'sel';
+    alignToBtn.blur();
+    renderProps();
+    return;
+  }
 
   const pageBtn = e.target.closest('[data-page]');
   if (pageBtn) {
@@ -2377,6 +2464,10 @@ window.addEventListener('keydown', (e) => {
   if (mod && e.key === '0') { e.preventDefault(); fitView(); return; }
   if (mod && e.shiftKey && e.key.toLowerCase() === 'g') { e.preventDefault(); explodeSel(); return; }
   if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); runCmd('grid'); return; }
+  /* professional align shortcuts: Ctrl+Alt + L/H/R/T/M/B */
+  if (mod && e.altKey && e.key.length === 1 && 'lhrtmb'.includes(e.key.toLowerCase())) {
+    e.preventDefault(); alignSel(e.key.toLowerCase()); return;
+  }
 
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); return; }
   if (e.key === '?') { runCmd('help'); return; }

@@ -308,6 +308,8 @@ body.hide-right #right { display: none; }
 .btn.wide { width: 100%; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.primary:hover { background: #4338ca; }
+.btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; pointer-events: none; }
 .btn.danger { color: var(--danger); border-color: #fecaca; background: #fff5f5; }
 .btn.danger:hover { background: #fee2e2; border-color: #fca5a5; }
 

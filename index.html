@@ -60,6 +60,7 @@
     <button class="fbtn primary" data-cmd="png" title="Export as PNG image">⬇ <span>PNG</span></button>
     <button class="fbtn" data-cmd="jpg" title="Export as JPG (white background)">⬇ <span>JPG</span></button>
     <button class="fbtn" data-cmd="svg" title="Export as SVG vector">⬇ <span>SVG</span></button>
+    <button class="fbtn" data-cmd="pdf" title="Export as PDF (print / share) — SVG · PNG · JPG · PDF सब / पीडीएफ">⬇ <span>PDF</span></button>
     <button class="fbtn" data-cmd="imgimport" title="Import logo/photo from this device — offline, no upload / लोगो जोड़ें">🖼 <span>Image</span></button>
   </div>
 
@@ -114,6 +115,19 @@
         <button class="tpl" data-tpl="hosp2">🏥 Hospital 1st floor</button>
         <button class="tpl" data-tpl="hosp3">🏥 Hospital 2nd floor</button>
         <button class="tpl" data-tpl="hosp4">🏥 Hospital front elevation</button>
+        <button class="tpl" data-tpl="hotel1">🏨 Hotel Gr. floor</button>
+        <button class="tpl" data-tpl="hotel2">🏨 Hotel 1st floor</button>
+        <button class="tpl" data-tpl="hotel3">🏨 Hotel front</button>
+        <button class="tpl" data-tpl="school1">🏫 School Gr. floor</button>
+        <button class="tpl" data-tpl="school2">🏫 School 1st floor</button>
+        <button class="tpl" data-tpl="school3">🏫 School front</button>
+        <button class="tpl" data-tpl="bank1">🏦 Bank Gr. floor</button>
+        <button class="tpl" data-tpl="bank2">🏦 Bank 1st floor</button>
+        <button class="tpl" data-tpl="bank3">🏦 Bank front</button>
+        <button class="tpl" data-tpl="restfront">🍽️ Restaurant front</button>
+        <button class="tpl" data-tpl="salonfront">💈 Salon front</button>
+        <button class="tpl" data-tpl="retailfront">👗 Retail front</button>
+        <button class="tpl" data-tpl="groceryfront">🛒 Grocery front</button>
         <button class="tpl" data-tpl="blank">⬜ Blank page</button>
       </div>
     </div>
@@ -215,11 +229,12 @@
           <li><b>Pick an item</b> — click it in the left list (drops in the middle), or <b>drag</b> it exactly where you want.</li>
           <li><b>Move</b> by dragging. <b>Resize</b> with the white corner dots. <b>Rotate</b> with the orange dot on top.</li>
           <li><b>Edit text</b> — double-click any text or sign. More options appear on the right panel.</li>
-          <li><b>Undo</b> any mistake with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. When happy — export <b>⬇ PNG</b> or <b>⬇ SVG</b>.</li>
+          <li><b>Undo</b> any mistake with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. When happy — export <b>⬇ PNG</b> / <b>⬇ PDF</b> / <b>⬇ SVG</b>.</li>
           <li><b>Smart guides</b> — drag near another object's edge and a pink line snaps it into perfect alignment. ◧ ◨ buttons (top-right) hide side panels for a full-width canvas.</li>
+          <li><b>Alignment tools</b> — right panel me <b>⇤ ↔ ⇥ ⤒ ↕ ⤓</b> + equal gaps <b>⇥ ⇤</b> (3+). Target choose karein: <b>▣ Group</b> (selection) vs <b>⬜ Page</b>. Shortcut: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<b>L/H/R/T/B/M</b>.</li>
           <li><b>Sizes in your unit</b> — pick <b>m / ft / in / mm</b> from the top bar; every position, size and label follows.</li>
           <li><b>Edit any text</b> — double-click text or a sign label. Fixed text? <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<b>Ungroup</b>) breaks the item into parts — then change or delete each part. Layers panel: <b>🗑</b> deletes that layer.</li>
-          <li><b>Logo / photo</b> — 🖼 Image se device se PNG/JPG daalo (offline, upload nahi). <b>🔗 Group</b> se 2+ objects ek unit; <b>⇄ ⇅</b> flip, <b>Opacity %</b> transparency, <b>⇤⇥</b> equal gaps, <b>Stroke style</b> dashed/dotted, <b>⬇ JPG</b> export.</li>
+          <li><b>Logo / photo</b> — 🖼 Image se device se PNG/JPG daalo (offline, upload nahi). <b>🔗 Group</b> se 2+ objects ek unit; <b>⇄ ⇅</b> flip, <b>Opacity %</b> transparency, <b>⇤⇥</b> equal gaps, <b>Stroke style</b> dashed/dotted, <b>⬇ JPG</b> / <b>⬇ PDF</b> export.</li>
         </ol>
       </div>
       <div>
@@ -230,15 +245,16 @@
           <li>किसी भी टेक्स्ट पर <b>डबल-क्लिक</b> करके बदलें। दाएँ पैनल में और भी विकल्प हैं।</li>
           <li>ग़लती हो तो <kbd>Ctrl</kbd>+<kbd>Z</kbd> दबाएँ। पसंद आने पर <b>⬇ PNG</b> में सेव करें।</li>
           <li><b>स्मार्ट गाइड</b> — किसी ऑब्जेक्ट के किनारे के पास खींचें, गुलाबी लाइन बिल्कुल एलाइन कर देगी। ◧ ◨ बटन साइड पैनल छुपाकर कैनवास बड़ा करते हैं।</li>
+          <li><b>अलाइन टूल</b> — दाएँ पैनल में <b>⇤ ↔ ⇥ ⤒ ↕ ⤓</b> + बराबर गैप <b>⇥ ⇤</b> (3+). टारगेट चुनें: <b>▣ Group</b> या <b>⬜ Page</b>. शॉर्टकट: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<b>L/H/R/T/B/M</b>.</li>
           <li><b>अपनी इकाई में साइज़</b> — ऊपर से <b>m / ft / in / mm</b> चुनें; पोज़िशन, साइज़ और लेबल सब उसी में दिखेंगे।</li>
           <li><b>कोई भी टेक्स्ट बदलें</b> — टेक्स्ट/साइन पर <b>डबल-क्लिक</b>। फिक्स्ड टेक्स्ट हो तो <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<b>Ungroup</b>) — आइटम के पार्ट अलग हो जाएँगे, हर को अलग से बदलें/हटाएँ। लेयर पैनल में <b>🗑</b> से लेयर डिलीट।</li>
-          <li><b>लोगो/फ़ोटो</b> — 🖼 Image से डिवाइस से PNG/JPG जोड़ें (ऑफ़लाइन, कोई अपलोड नहीं)। <b>🔗 Group</b> से 2+ चीज़ें एक यूनिट; <b>⇄ ⇅</b> फ़्लिप, <b>Opacity %</b> पारदर्शिता, <b>⇤⇥</b> बराबर गैप, <b>Stroke style</b> डैश्ड/डॉटेड, <b>⬇ JPG</b> एक्सपोर्ट।</li>
+          <li><b>लोगो/फ़ोटो</b> — 🖼 Image से डिवाइस से PNG/JPG जोड़ें (ऑफ़लाइन, कोई अपलोड नहीं)। <b>🔗 Group</b> से 2+ चीज़ें एक यूनिट; <b>⇄ ⇅</b> फ़्लिप, <b>Opacity %</b> पारदर्शिता, <b>⇤⇥</b> बराबर गैप, <b>Stroke style</b> डैश्ड/डॉटेड, <b>⬇ JPG</b> / <b>⬇ PDF</b> एक्सपोर्ट।</li>
         </ol>
       </div>
     </div>
 
     <h3>🏆 Why LayoutBuddy?</h3>
-    <p>CorelDRAW (₹50,000+/yr) · Adobe (₹32,000/yr) · Canva (templates only) jaisi power — <b>browser me, 100% free, offline, zero install</b>. Fabrication, signage, electrical, furniture, packaging, <b>3-floor hospital plan + front elevation</b> tak ke <b>27 ready templates</b> + cut / bend / weld / title-block jaise professional symbols. Aur <b>tap = size likho 📏</b> — koi tool nahi, koi course nahi.</p>
+    <p>CorelDRAW (₹50,000+/yr) · Adobe (₹32,000/yr) · Canva (templates only) jaisi power — <b>browser me, 100% free, offline, zero install</b>. Fabrication, signage, electrical, furniture, packaging, <b>3-floor hospital plan, hotel/school/bank ke floor + front aur branded shop fronts</b> tak ke <b>40 ready templates</b> + <b>1-inch grid & snap</b> + cut / bend / weld / title-block jaise professional symbols. Aur <b>tap = size likho 📏</b> — koi tool nahi, koi course nahi.</p>
     <p class="hi">दुनिया के हर 2D काम के लिए — फ़ैब्रिकेशन, साइनेज, इंटीरियर, इलेक्ट्रिकल — बस ब्राउज़र खोलो, टेम्पलेट चुनो, टैप करो, साइज़ लिखवाओ!</p>
 
     <h3>⌨️ Shortcuts</h3>
@@ -250,6 +266,8 @@
       <tr><td><b>🗑</b> (layers panel)</td><td>Delete that single layer / वह लेयर अलग से हटाएँ</td></tr>
       <tr><td><b>🔗 Group</b> / ✂️ Ungroup</td><td>Props me — 2+ select karke Group = ek click poora group; Ungroup = wapas alag / ग्रुप बनाएँ-तोड़ें</td></tr>
       <tr><td><b>⇄ Flip H</b> · <b>⇅ Flip V</b></td><td>Mirror selection left-right / up-down · <b>⇥ ⇤</b> Distribute (3+ = equal gaps) / आर-पार, बराबर गैप</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> <kbd>H</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>M</kbd> <kbd>B</kbd></td><td><b>Align</b> left / centre / right / top / middle / bottom — target <b>▣ Group</b> vs <b>⬜ Page</b> (right panel) / अलाइन — ग्रुप या पेज तक</td></tr>
+      <tr><td><b>⬇ SVG</b> · <b>⬇ PNG</b> · <b>⬇ JPG</b> · <b>⬇ PDF</b></td><td>Save options — vector SVG, image PNG/JPG, print-ready PDF / सेव विकल्प — एसवीजी, पीएनजी, जेपीजी, पीडीएफ</td></tr>
       <tr><td><b>⬇ JPG</b> · <b>🖼 Image</b></td><td>JPG export (white bg) · import logo/photo from device (offline) /लोगो जोड़ें</td></tr>
       <tr><td><b>📱 Mobile / touch</b></td><td>Pinch = zoom · <b>long-press</b> = menu · <b>double-tap</b> = edit · nudge pad = fine move · <b>Shift+drag</b> = straight line · Home screen pe install karo (offline) / स्ट्रेट ड्रैग</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Undo / Redo</td></tr>
