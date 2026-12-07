@@ -813,6 +813,133 @@ const ASSETS = [
       return s;
     },
   },
+  {
+    id: 'ibeam', name: 'I-Beam Section', cat: 'fab', kw: 'i beam h section steel girder structural beam fabrication', w: 72, h: 64,
+    draw: (w, h) => {
+      const t = Math.min(w, h) * 0.14;            /* flange thickness */
+      const tw = t * 1.1;                         /* web thickness */
+      const cx = w / 2;
+      const d = `M4,4 H${f(w - 4)} V${f(4 + t)} H${f(cx + tw / 2)} V${f(h - 4 - t)} H${f(w - 4)} V${f(h - 4)} H4 V${f(h - 4 - t)} H${f(cx - tw / 2)} V${f(4 + t)} H4 Z`;
+      return P(d, { f: '#e2e8f0', s: INK, sw: 1.8, join: 'round' });
+    },
+  },
+  {
+    id: 'pipe', name: 'Pipe / Tube Section', cat: 'fab', kw: 'pipe tube round section circle rod hollow cylinder fabrication', w: 56, h: 56,
+    draw: (w, h) => {
+      const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 4;
+      return Ci(cx, cy, r, { f: '#e2e8f0', s: INK, sw: 1.8 }) +
+        Ci(cx, cy, r * 0.6, { f: PAPER, s: INK, sw: 1.5 });
+    },
+  },
+  {
+    id: 'bracket', name: 'Mounting Bracket', cat: 'fab', kw: 'bracket l mount fixing plate holes hardware fabrication', w: 72, h: 64,
+    draw: (w, h) => {
+      const t = Math.min(w, h) * 0.22;
+      let s = P(`M4,4 H${f(4 + t)} V${f(h - 4 - t)} H${f(w - 4)} V${f(h - 4)} H4 Z`, { f: '#e2e8f0', s: INK, sw: 1.8, join: 'round' });
+      const r = Math.max(3, t * 0.32);
+      s += Ci(4 + t / 2, h / 2, r, { f: PAPER, s: INK, sw: 1.3 });
+      s += Ci((w + 4 + t) / 2, h - 4 - t / 2, r, { f: PAPER, s: INK, sw: 1.3 });
+      return s;
+    },
+  },
+  {
+    id: 'weld', name: 'Weld Symbol', cat: 'fab', kw: 'weld fillet joint arc welding symbol fabrication drawing', w: 96, h: 44,
+    draw: (w, h, label) => {
+      const y = h * 0.62;
+      const th = Math.min(14, h * 0.55), tw2 = Math.min(14, w * 0.2);
+      let s = L(4, y, w - 24, y, { s: '#0f172a', sw: 1.6 });
+      s += L(w - 24, y, w - 8, Math.max(4, h * 0.16), { s: '#0f172a', sw: 1.6 });
+      const ay = Math.max(4, h * 0.16);
+      s += P(`M${f(w - 5)},${f(ay - 2)} l-8,2.5 l3,5.5 Z`, { f: '#0f172a', s: '#0f172a', sw: 0.5 });
+      const tx = w * 0.38;
+      s += P(`M${f(tx)},${f(y)} L${f(tx + tw2)},${f(y)} L${f(tx + tw2)},${f(y - th)} Z`, { f: '#0f172a', s: '#0f172a', sw: 0.8 });
+      if (label) s += T(tx + tw2 + 4, y - 2, label, { size: Math.min(11, h * 0.5), f: '#0f172a', weight: 700 });
+      return s;
+    },
+  },
+  {
+    id: 'northarrow', name: 'North Arrow', cat: 'fab', kw: 'north arrow compass direction map drawing orientation', w: 48, h: 64,
+    draw: (w, h) => {
+      const k = Math.min(1, w / 48);
+      const cx = w / 2;
+      let s = P(`M${f(cx)},${f(6 * k)} L${f(cx - 12 * k)},${f(40 * k)} L${f(cx)},${f(32 * k)} L${f(cx + 12 * k)},${f(40 * k)} Z`, { f: '#0f172a', s: '#0f172a', sw: 1, join: 'round' });
+      s += P(`M${f(cx)},${f(6 * k)} L${f(cx + 12 * k)},${f(40 * k)} L${f(cx)},${f(32 * k)} Z`, { f: '#94a3b8', s: '#0f172a', sw: 1, join: 'round' });
+      s += T(cx, h - 4 * k, 'N', { size: 16 * k, anchor: 'middle', f: '#0f172a', weight: 800 });
+      return s;
+    },
+  },
+  {
+    id: 'scalebar', name: 'Scale Bar', cat: 'fab', kw: 'scale bar graphic ruler drawing reference legend', w: 150, h: 40,
+    draw: (w, h, label) => {
+      const k = w / 150;
+      const y = 13 * Math.min(1, k + 0.2), seg = (w - 20) / 4, hh = 9;
+      let s = T(w / 2, 9, label || 'SCALE 1:50', { size: Math.max(6, 9 * k), anchor: 'middle', f: '#4338ca', weight: 700 });
+      for (let i = 0; i < 4; i++) s += R(10 + i * seg, y, seg, hh, { f: i % 2 ? PAPER : '#0f172a', s: '#0f172a', sw: 1.2 });
+      for (let i = 0; i <= 4; i++) s += T(10 + i * seg, y + hh + 10, String(i), { size: Math.max(6, 9 * k), anchor: 'middle', f: '#475569' });
+      s += T(w - 8, y + hh + 10, unitLabel(), { size: Math.max(6, 9 * k), anchor: 'end', f: '#4338ca', weight: 700 });
+      return s;
+    },
+  },
+  {
+    id: 'titleblock', name: 'Title Block', cat: 'fab', kw: 'title block drawing frame stamp project scale date sheet professional', w: 240, h: 76,
+    draw: (w, h, label) => {
+      const k = w / 240;
+      const sw = Math.max(0.7, 1.6 * k);
+      let s = R(0, 0, w, h, { f: PAPER, s: '#0f172a', sw: Math.max(1, 2 * k) });
+      s += L(0, 22 * k, w, 22 * k, { s: '#0f172a', sw });
+      s += L(0, 48 * k, w, 48 * k, { s: '#0f172a', sw });
+      s += L(w * 0.55, 22 * k, w * 0.55, h, { s: '#0f172a', sw });
+      s += L(w * 0.78, 48 * k, w * 0.78, h, { s: '#0f172a', sw });
+      s += T(7 * k, 15 * k, label || 'PROJECT: __________________', { size: Math.max(5, 11 * k), f: '#0f172a', weight: 700 });
+      s += T(7 * k, 38 * k, 'TITLE: __________________', { size: Math.max(4.5, 10 * k), f: '#334155' });
+      s += T(w * 0.55 + 7 * k, 38 * k, 'DRAWN: ______', { size: Math.max(4.5, 10 * k), f: '#334155' });
+      s += T(7 * k, 65 * k, 'SCALE 1:50', { size: Math.max(4.5, 9.5 * k), f: '#64748b' });
+      s += T(w * 0.55 + 7 * k, 65 * k, 'DATE: __/__/__', { size: Math.max(4.5, 9.5 * k), f: '#64748b' });
+      s += T(w * 0.78 + 7 * k, 65 * k, 'SHEET 01', { size: Math.max(4.5, 9.5 * k), f: '#4338ca', weight: 700 });
+      return s;
+    },
+  },
+  {
+    id: 'revisioncloud', name: 'Revision Cloud', cat: 'fab', kw: 'revision cloud change mark delta drawing annotation update', w: 110, h: 64,
+    draw: (w, h, label) => {
+      const r = 7;
+      const nx = Math.max(1, Math.ceil((w - 20) / 14)), ny = Math.max(1, Math.ceil((h - 20) / 14));
+      const sx = (w - 20) / nx, sy = (h - 20) / ny;
+      let d = `M10,10`;
+      for (let i = 0; i < nx; i++) d += ` a${r},${r} 0 0 1 ${f(sx)},0`;
+      for (let i = 0; i < ny; i++) d += ` a${r},${r} 0 0 1 0,${f(sy)}`;
+      for (let i = 0; i < nx; i++) d += ` a${r},${r} 0 0 1 ${f(-sx)},0`;
+      for (let i = 0; i < ny; i++) d += ` a${r},${r} 0 0 1 0,${f(-sy)}`;
+      d += ' Z';
+      let s = P(d, { f: '#fefce8', s: '#ca8a04', sw: 1.6, join: 'round' });
+      s += T(w / 2, h / 2 + 4, label || 'A1', { size: Math.min(11, h * 0.24), anchor: 'middle', f: '#b45309', weight: 800 });
+      return s;
+    },
+  },
+  {
+    id: 'socket', name: 'Power Socket', cat: 'fab', kw: 'socket outlet plug point electrical power 220v socket board', w: 44, h: 44,
+    draw: (w, h) => {
+      const cx = w / 2, cy = h / 2;
+      let s = R(2, 2, w - 4, h - 4, { f: PAPER, s: '#334155', sw: 1.6, rx: 5 });
+      s += Ci(cx, cy - 6.5, 3.1, { f: '#0f172a', s: '#0f172a', sw: 1 });
+      s += Ci(cx - 6.5, cy + 5, 3.1, { f: '#0f172a', s: '#0f172a', sw: 1 });
+      s += Ci(cx + 6.5, cy + 5, 3.1, { f: '#0f172a', s: '#0f172a', sw: 1 });
+      return s;
+    },
+  },
+  {
+    id: 'switch', name: 'Switch Board', cat: 'fab', kw: 'switch board light fan switch electrical point panel', w: 64, h: 36,
+    draw: (w, h) => {
+      let s = R(2, 2, w - 4, h - 4, { f: PAPER, s: '#334155', sw: 1.6, rx: 4 });
+      const n = 3, gap = (w - 12) / n;
+      for (let i = 0; i < n; i++) {
+        const x = 6 + i * gap;
+        s += R(x + 2, 6, Math.max(4, gap - 8), h - 12, { f: '#e2e8f0', s: '#334155', sw: 1.3, rx: 2 });
+        s += L(x + 2 + Math.max(4, gap - 8) / 2, h - 9, x + 2 + Math.max(4, gap - 8) / 2, 9, { s: '#0f172a', sw: 1.5, cap: 'round' });
+      }
+      return s;
+    },
+  },
 
   /* ============================================================
      PACKAGING & PRODUCTS  (Pacdora-style mockups, front view)
@@ -1226,7 +1353,7 @@ const ASSETS = [
     },
   },
   {
-    id: 'signboard', name: 'Sign Board Mockup', cat: 'mockup',
+    id: 'signboardmock', name: 'Sign Board Mockup', cat: 'mockup',
     kw: 'sign board mockup name plate wall mount acrylic glow shop brand elevation',
     w: 240, h: 160,
     draw: (w, h, label) => {
@@ -1315,6 +1442,20 @@ const ASSETS = [
       s += lbl(49, 116, 'BRAND', 7.5, '#fde68a', 22);
       s += R(w - 61, 96, 24, 40, { f: '#0f172a', s: '#0f172a', sw: 1, rx: 3 });
       s += lbl(w - 49, 116, 'BRAND', 7.5, '#fde68a', 22);
+      return s;
+    },
+  },
+  {
+    id: 'nameplate', name: 'Nameplate Mockup', cat: 'mockup', kw: 'nameplate steel brass engraved plate office door board fabrication', w: 170, h: 64,
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#cbd5e1', s: '#64748b', sw: 2, rx: 4 });
+      s += R(4, 4, w - 8, h - 8, { f: '#e2e8f0', s: '#94a3b8', sw: 1.2, rx: 3 });
+      [[11, 11], [w - 11, 11], [11, h - 11], [w - 11, h - 11]].forEach(([sx, sy]) => {
+        s += Ci(sx, sy, 3.4, { f: '#94a3b8', s: '#64748b', sw: 1.2 });
+        s += L(sx - 2, sy, sx + 2, sy, { s: '#475569', sw: 1.1 });
+      });
+      s += lbl(w / 2, h * 0.3, label || 'SHARMA & SONS', 13, '#334155', w - 44);
+      s += lbl(w / 2, h * 0.6, 'FABRICATION WORKS', 8, '#64748b', w - 44);
       return s;
     },
   },
@@ -2070,6 +2211,529 @@ function buildTemplate(kind) {
     return { page, objects, name: 'Store Tour — Design → Execution' };
   }
 
+  if (kind === 'fabrication') {
+    /* Steel fabrication drawing: base plate plan + section + beam + title block */
+    const page = { w: U(6), h: U(4), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const objects = [
+      Box(0.08, 0.08, 5.84, 3.84, 'none', '#334155'),
+      Txt('STEEL FABRICATION DRAWING', 0.28, 0.26, 12, { fill: '#0f172a', weight: 800 }),
+      Txt('Sizes in mm · scale 1:20', 0.28, 0.58, 7.5, { fill: '#64748b' }),
+      A('northarrow', 5.42, 0.22, 0.34, 0.52),
+      /* base plate plan */
+      Txt('BASE PLATE — PLAN', 0.45, 0.98, 7, { fill: '#4338ca', weight: 700 }),
+      Box(0.7, 1.2, 1.4, 1.4, '#e2e8f0', '#334155'),
+      A('drillhole', 0.8, 1.3, 0.2, 0.2),
+      A('drillhole', 1.98, 1.3, 0.2, 0.2),
+      A('drillhole', 0.8, 2.48, 0.2, 0.2),
+      A('drillhole', 1.98, 2.48, 0.2, 0.2),
+      A('boxsection', 1.1, 1.6, 0.6, 0.6),
+      A('weld', 2.2, 1.4, 0.8, 0.38, { label: '6' }),
+      A('weld', 2.2, 2.1, 0.8, 0.38, { label: '6' }),
+      A('dimension', 0.7, 2.65, 1.4, 0.45, { label: '400 mm' }),
+      A('dimension', 0, 1.45, 0.9, 0.45, { label: '400 mm', rot: -90 }),
+      /* section A—A */
+      Txt('SECTION A—A', 3.0, 0.98, 7, { fill: '#4338ca', weight: 700 }),
+      Box(3.25, 1.2, 0.5, 1.4, '#e2e8f0', '#334155'),
+      Box(3.0, 2.6, 1.0, 0.16, '#cbd5e1', '#334155'),
+      Box(2.7, 2.76, 1.9, 0.05, '#64748b', '#64748b'),
+      A('levelmark', 4.45, 2.48, 0.8, 0.32, { label: '±0.00' }),
+      A('dimension', 2.275, 1.2, 1.4, 0.45, { label: '1550', rot: -90 }),
+      A('sectionmark', 4.45, 1.25, 0.8, 0.4, { label: 'A' }),
+      /* beam detail */
+      Txt('BEAM ISLB 300', 4.3, 0.98, 6.5, { fill: '#4338ca', weight: 700 }),
+      A('ibeam', 4.55, 1.2, 0.85, 0.7),
+      Txt('20 mm PLATE', 4.42, 2.05, 6.5, { fill: '#64748b' }),
+      /* notes + title block */
+      Box(0.28, 3.15, 3.1, 0.6, '#f8fafc', '#e2e8f0', 4),
+      Txt('1. M20 anchor bolts, embed 300', 0.38, 3.3, 6, { fill: '#334155' }),
+      Txt('2. Fillet weld 6 mm all round', 0.38, 3.45, 6, { fill: '#334155' }),
+      Txt('3. Red oxide + 2 coats enamel', 0.38, 3.6, 6, { fill: '#334155' }),
+      A('titleblock', 3.55, 3.15, 2.2, 0.68),
+    ];
+    return { page, objects, name: 'Steel Fabrication Drawing' };
+  }
+
+  if (kind === 'electrical') {
+    /* Electrical layout: walls, lights, sockets, switch, cable routes, legend */
+    const page = { w: U(6), h: U(5), bg: '#ffffff' };
+    const objects = [
+      Txt('ELECTRICAL LAYOUT', 0.35, 0.26, 12, { fill: '#0f172a', weight: 800 }),
+      Txt('Lighting · power · points', 0.35, 0.56, 7.5, { fill: '#64748b' }),
+      /* legend */
+      { id: id(), type: 'rect', x: U(3.7), y: U(0.14), w: U(2.15), h: U(0.66), rot: 0, fill: '#ffffff', stroke: '#e2e8f0', sw: 1.5, rx: 5 },
+      Txt('LEGEND ○ light □ sock', 3.85, 0.3, 6, { fill: '#475569', weight: 700 }),
+      Txt('▯ switch  – – cable', 3.85, 0.5, 6, { fill: '#64748b' }),
+      /* walls with door gap at bottom centre */
+      Ac('wall', 3, 0.95, 6, 0.18, 0),
+      Ac('wall', 0.1, 2.75, 3.6, 0.18, 90),
+      Ac('wall', 5.9, 2.75, 3.6, 0.18, 90),
+      Ac('wall', 1.3, 4.45, 2.4, 0.18, 0),
+      Ac('wall', 4.4, 4.45, 3.0, 0.18, 0),
+      A('opening', 2.5, 4.36, 0.4, 0.18),
+      A('switch', 3.05, 4.26, 0.5, 0.28),
+      /* ceiling lights */
+      A('ceilinglight', 1.15, 1.5, 0.5, 0.5),
+      A('ceilinglight', 4.55, 1.5, 0.5, 0.5),
+      A('ceilinglight', 1.15, 3.4, 0.5, 0.5),
+      A('ceilinglight', 4.55, 3.4, 0.5, 0.5),
+      A('ceilinglight', 2.85, 2.4, 0.55, 0.55),
+      /* sockets */
+      A('socket', 0.3, 1.9, 0.3, 0.3),
+      A('socket', 5.45, 2.9, 0.3, 0.3),
+      A('socket', 0.3, 3.7, 0.3, 0.3),
+      /* cable runs + cove LED */
+      A('cable', 1.0, 1.05, 3.8, 0.22, { label: 'LIGHTING CIRCUIT' }),
+      A('cable', 2.3, 1.15, 2.2, 0.22, { rot: -90 }),
+      A('ledroute', 0.55, 4.0, 4.8, 0.28, { label: 'COVE LED' }),
+      Txt('LIVING ROOM', 1.5, 2.05, 9, { fill: '#94a3b8', weight: 700 }),
+    ];
+    return { page, objects, name: 'Electrical Layout — Lighting & Power' };
+  }
+
+  if (kind === 'cutlist') {
+    /* Furniture cut list: plan + side elevation + dimensioned cut-list table */
+    const page = { w: U(5.6), h: U(4), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const objects = [
+      Txt('DINING TABLE — CUT LIST', 0.35, 0.24, 11, { fill: '#0f172a', weight: 800 }),
+      Txt('6 seater · Sheesham + ply · sizes in mm', 0.35, 0.52, 7, { fill: '#64748b' }),
+      /* plan */
+      A('diningtable', 0.55, 0.95, 2.1, 1.35),
+      A('dimension', 0.55, 2.38, 2.1, 0.45, { label: '1100 mm' }),
+      A('dimension', 0, 1.1, 0.8, 0.45, { label: '750 mm', rot: -90 }),
+      /* side elevation */
+      Txt('SIDE ELEVATION', 0.55, 3.0, 6.5, { fill: '#4338ca', weight: 700 }),
+      Box(0.55, 3.1, 2.1, 0.09, '#b45309', '#78350f'),
+      Box(0.62, 3.19, 0.11, 0.55, '#92400e', '#78350f'),
+      Box(2.47, 3.19, 0.11, 0.55, '#92400e', '#78350f'),
+      Box(0.73, 3.22, 1.74, 0.07, '#a16207', '#78350f'),
+      Txt('8×40 screws · dowels 8×30', 0.55, 3.9, 6, { fill: '#64748b' }),
+      /* cut-list table */
+      Box(2.95, 0.85, 2.4, 3.0, '#ffffff', '#e2e8f0', 8),
+      Box(2.95, 0.85, 2.4, 0.34, '#0f172a', '#0f172a', 8),
+      Txt('CUT LIST (mm)', 3.08, 0.94, 8, { fill: '#ffffff', weight: 700 }),
+      Txt('PART', 3.08, 1.3, 6.5, { fill: '#64748b', weight: 700 }),
+      Txt('SIZE', 4.05, 1.3, 6.5, { fill: '#64748b', weight: 700 }),
+      Txt('QTY', 5.0, 1.3, 6.5, { fill: '#64748b', weight: 700 }),
+      ...[
+        ['Top', '1100×750×18', '1'],
+        ['Side rail', '1064×90×18', '2'],
+        ['End rail', '614×90×18', '2'],
+        ['Leg', '700×70×70', '4'],
+        ['Apron', '950×60×20', '2'],
+        ['Stretcher', '900×50×20', '2'],
+        ['Gusset', '150×150×18', '4'],
+      ].flatMap((r, i) => {
+        const y = 1.52 + i * 0.3;
+        return [
+          Txt(r[0], 3.08, y, 6, { fill: '#334155' }),
+          Txt(r[1], 4.05, y, 5.5, { fill: '#4338ca', weight: 700 }),
+          Txt(r[2], 5.02, y, 6, { fill: '#334155' }),
+          Box(3.08, y + 0.12, 2.15, 0.015, '#e2e8f0', '#e2e8f0'),
+        ];
+      }),
+      Txt('Sheesham · PU finish', 3.08, 3.72, 6, { fill: '#64748b' }),
+    ];
+    return { page, objects, name: 'Furniture Cut List — Dining Table' };
+  }
+
+  if (kind === 'gate') {
+    /* Sliding gate elevation: MS frame, bars, lock, wheels, dims */
+    const page = { w: U(5.4), h: U(3.5), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const objects = [
+      Txt('SLIDING GATE — FABRICATION', 0.3, 0.22, 10, { fill: '#0f172a', weight: 800 }),
+      Txt('MS pipe 40×40 · 4500×2100 mm', 0.3, 0.48, 6.5, { fill: '#64748b' }),
+      Box(0.4, 0.8, 4.0, 1.7, 'none', '#334155'),
+      /* vertical bars */
+      ...Array.from({ length: 12 }, (_, i) => Box(0.55 + i * 0.31, 0.92, 0.09, 1.46, '#e2e8f0', '#334155')),
+      /* horizontal rails */
+      Box(0.5, 1.1, 3.8, 0.08, '#cbd5e1', '#94a3b8'),
+      Box(0.5, 2.14, 3.8, 0.08, '#cbd5e1', '#94a3b8'),
+      /* lock + wheels + guide post */
+      Box(3.95, 1.5, 0.28, 0.34, '#0f172a', '#0f172a'),
+      Txt('LOCK', 3.86, 1.96, 5.5, { fill: '#64748b' }),
+      A('circle', 0.6, 2.46, 0.26, 0.26),
+      A('circle', 3.9, 2.46, 0.26, 0.26),
+      Box(4.6, 0.65, 0.13, 2.07, '#94a3b8', '#64748b'),
+      /* ground + dimensions */
+      Box(0.2, 2.72, 4.9, 0.04, '#64748b', '#64748b'),
+      Txt('GROUND', 4.5, 2.86, 5.5, { fill: '#64748b' }),
+      A('dimension', 0.4, 2.9, 4.0, 0.4, { label: '4500 mm' }),
+      A('dimension', 4.1, 0.8, 1.7, 0.45, { label: '2100 mm', rot: -90 }),
+      Txt('Wheels Ø100 · lock 300×350 · enamel finish', 0.3, 3.42, 6, { fill: '#64748b' }),
+    ];
+    return { page, objects, name: 'Sliding Gate — Fabrication Drawing' };
+  }
+
+  if (kind === 'hoarding') {
+    /* Flex hoarding mockup: 8×4 ft board on wall with print + dimension notes */
+    const page = { w: U(4), h: U(3), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const objects = [
+      Txt('FLEX HOARDING — MOCKUP', 0.3, 0.2, 9, { fill: '#0f172a', weight: 800 }),
+      Box(0, 2.3, 4, 0.7, '#f1f5f9', '#e2e8f0'),
+      Box(0.2, 0.38, 3.6, 1.7, '#e2e8f0', '#cbd5e1'),
+      Box(0.5, 0.5, 3.0, 1.4, '#334155', '#0f172a'),
+      Box(0.57, 0.57, 2.86, 1.26, '#1d4ed8', '#1d4ed8'),
+      Txt('YOUR BRAND HERE', 1.05, 1.0, 8, { fill: '#ffffff', weight: 800 }),
+      Txt('8×4 ft · FLEX PRINT', 1.12, 1.35, 6, { fill: '#bfdbfe' }),
+      Box(0.7, 1.9, 0.1, 0.4, '#64748b', '#475569'),
+      Box(3.2, 1.9, 0.1, 0.4, '#64748b', '#475569'),
+      Box(0.55, 2.3, 2.9, 0.06, '#cbd5e1', '#cbd5e1'),
+      A('dimension', 0.5, 2.45, 3.0, 0.4, { label: '8 ft / 2440 mm' }),
+      A('dimension', 3.11, 0.5, 1.4, 0.42, { label: '4 ft', rot: -90 }),
+      Txt('PRINT: flex + eyelets · MS frame 25×25', 0.3, 2.97, 6, { fill: '#64748b' }),
+    ];
+    return { page, objects, name: 'Flex Hoarding Mockup — 8×4 ft' };
+  }
+
+  /* ============================================================
+     HOSPITAL — complete 3-floor plan (24 × 16 m each floor)
+     ============================================================ */
+  if (kind === 'hosp1' || kind === 'hosp2' || kind === 'hosp3') {
+    const page = { w: U(24), h: U(16), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const RF = '#f1f5f9', RS = '#94a3b8';                 /* room floor */
+    const BEDF = '#dbeafe', BEDS = '#2563eb';             /* beds */
+    const OTF = '#ecfdf5', OTS = '#059669';               /* theatres */
+    const BLUE = '#1d4ed8';
+    const Bed = (x, y) => [
+      Box(x, y, 0.95, 1.9, BEDF, BEDS, 4),
+      Box(x + 0.06, y + 0.06, 0.83, 0.4, '#eff6ff', '#2563eb', 3),
+    ];
+    const objects = [];
+
+    /* ---------- shared outer shell + corridor (same on all floors) ---------- */
+    objects.push(
+      Box(0, 7, 24, 2, '#f8fafc', '#e2e8f0'),             /* corridor */
+      Ac('wall', 12, 0.1, 24, 0.2, 0),                    /* top */
+      Ac('wall', 0.1, 8, 16, 0.2, 90),                    /* left */
+      Ac('wall', 23.9, 8, 16, 0.2, 90),                   /* right */
+      Ac('wall', 1.5, 15.9, 3, 0.2, 0),                   /* bottom 0–3 */
+      Ac('wall', 15, 15.9, 18, 0.2, 0),                   /* bottom 6–24 */
+      A('opening', 3, 15.8, 3, 0.2),                      /* main entrance gap */
+      /* y = 9 wall (corridor ↔ lower rooms) is FLOOR-SPECIFIC — each floor
+         below defines its own door gaps (ground has the medical-store door) */
+      /* core verticals y9–16: stairs | lift+store | rest */
+      Ac('wall', 9, 12.5, 7, 0.2, 90),
+      Ac('wall', 11.5, 12.5, 7, 0.2, 90),
+      Ac('wall', 13.5, 12.5, 7, 0.2, 90),
+      Ac('wall', 19, 12.5, 7, 0.2, 90),
+      Ac('wall', 12.5, 12, 2, 0.2, 0),                    /* lift | store */
+    );
+
+    if (kind === 'hosp1') {
+      /* ================= GROUND FLOOR ================= */
+      objects.push(
+        /* room floors */
+        Box(0, 0, 6, 7, RF, RS), Box(6, 0, 6, 7, RF, RS),
+        Box(12, 0, 6, 7, RF, RS), Box(18, 0, 6, 7, RF, RS),
+        Box(0, 9, 6.5, 7, RF, RS), Box(6.5, 9, 2.5, 7, RF, RS),  /* waiting | MEDICAL STORE */
+        Box(11.5, 9, 2, 3, RF, RS), Box(11.5, 12, 2, 4, RF, RS),
+        Box(13.5, 9, 5.5, 7, RF, RS), Box(19, 9, 5, 7, RF, RS),
+        /* y=9 corridor wall — gaps: 4–5 waiting · 7–8 MEDICAL STORE ·
+           10–11 stairs · 12–13 lift · 15–16 pharmacy · 21–22 casualty */
+        Ac('wall', 2, 9, 4, 0.2, 0),
+        Ac('wall', 6, 9, 2, 0.2, 0),
+        Ac('wall', 9, 9, 2, 0.2, 0),
+        Ac('wall', 11.5, 9, 1, 0.2, 0),
+        Ac('wall', 14, 9, 2, 0.2, 0),
+        Ac('wall', 18.5, 9, 5, 0.2, 0),
+        Ac('wall', 23, 9, 2, 0.2, 0),
+        Ac('wall', 6.5, 12.5, 7, 0.2, 90),                /* waiting | medical store */
+        A('door', 4, 8.5, 0.9, 0.9),
+        A('door', 7, 8.5, 0.9, 0.9),
+        A('door', 10, 8.5, 0.9, 0.9),
+        A('opening', 12, 8.9, 1, 0.2),
+        A('door', 15, 8.5, 0.9, 0.9),
+        A('door', 21, 8.5, 0.9, 0.9),
+        /* top-room dividers + corridor wall y=7 (gaps at doors) */
+        Ac('wall', 6, 3.5, 7, 0.2, 90),
+        Ac('wall', 12, 3.5, 7, 0.2, 90),
+        Ac('wall', 18, 3.5, 7, 0.2, 90),
+        Ac('wall', 1.25, 7, 2.5, 0.2, 0),
+        Ac('wall', 6, 7, 5, 0.2, 0),
+        Ac('wall', 12, 7, 5, 0.2, 0),
+        Ac('wall', 18, 7, 5, 0.2, 0),
+        Ac('wall', 22.75, 7, 2.5, 0.2, 0),
+        A('door', 2.5, 6.5, 0.9, 0.9), A('door', 8.5, 6.5, 0.9, 0.9),
+        A('door', 14.5, 6.5, 0.9, 0.9), A('door', 20.5, 6.5, 0.9, 0.9),
+        /* OPD cabins */
+        A('desk', 0.4, 0.5, 1.4, 0.8), A('officechair', 0.9, 1.45, 0.6, 0.6),
+        Box(3.6, 4.1, 1.9, 0.85, '#e0f2fe', '#0284c7', 4),
+        A('desk', 6.4, 0.5, 1.4, 0.8), A('officechair', 6.9, 1.45, 0.6, 0.6),
+        Box(9.6, 4.1, 1.9, 0.85, '#e0f2fe', '#0284c7', 4),
+        A('desk', 12.4, 0.5, 1.4, 0.8), A('officechair', 12.9, 1.45, 0.6, 0.6),
+        Box(15.6, 4.1, 1.9, 0.85, '#e0f2fe', '#0284c7', 4),
+        /* diagnostic */
+        Box(18.6, 1, 2.3, 1.5, '#e2e8f0', '#64748b', 6),
+        A('counter', 21.4, 4.6, 2.2, 0.8),
+        /* reception + waiting */
+        A('counter', 0.5, 9.5, 2.5, 0.9),
+        A('sofa', 3.6, 13.9, 2.0, 0.9),
+        A('sofa', 3.6, 12.3, 2.0, 0.9),
+        A('sofa', 0.6, 12.6, 2.0, 0.9),
+        A('plant', 5.9, 9.6, 0.55, 0.55),
+        /* MEDICAL STORE (public, next to entrance) */
+        A('counter', 6.8, 9.5, 1.9, 0.8),
+        Box(6.6, 12.0, 0.35, 3.6, '#fef3c7', '#d97706'),
+        Box(8.65, 12.0, 0.35, 3.6, '#fef3c7', '#d97706'),
+        /* stairs + lift + store */
+        A('stairs', 9.15, 10.2, 2.2, 4.4),
+        Box(11.6, 9.1, 1.8, 2.8, '#e2e8f0', '#64748b', 4),
+        Box(11.6, 12.3, 1.8, 0.3, '#cbd5e1', '#94a3b8'),
+        Box(11.6, 13.0, 1.8, 0.3, '#cbd5e1', '#94a3b8'),
+        /* pharmacy */
+        A('counter', 14, 9.5, 2.6, 0.9),
+        Box(13.7, 12.2, 0.4, 3.8, '#fef3c7', '#d97706'),
+        Box(18.6, 12.2, 0.4, 3.8, '#fef3c7', '#d97706'),
+        /* casualty trolleys */
+        Box(19.5, 10, 1.9, 0.9, '#fee2e2', '#dc2626', 4),
+        Box(22, 10, 1.9, 0.9, '#fee2e2', '#dc2626', 4),
+        Box(19.5, 12.3, 1.9, 0.9, '#fee2e2', '#dc2626', 4),
+        /* labels */
+        Tx('OPD — 1', 0.4, 6.6, 10.5, { weight: 700, fill: BLUE }),
+        Tx('OPD — 2', 6.4, 6.6, 10.5, { weight: 700, fill: BLUE }),
+        Tx('OPD — 3', 12.4, 6.6, 10.5, { weight: 700, fill: BLUE }),
+        Tx('DIAGNOSTIC (X-RAY + LAB)', 18.4, 6.6, 9.5, { weight: 700, fill: BLUE }),
+        Tx('X-RAY MACHINE', 18.7, 2.9, 7.5, { fill: MID }),
+        Tx('WAITING HALL', 4.3, 11.4, 11, { weight: 700 }),
+        Tx('RECEPTION', 0.6, 11.0, 9, { weight: 700, fill: '#047857' }),
+        Tx('MEDICAL STORE', 6.65, 11.6, 9, { weight: 700, fill: '#b45309' }),
+        Tx('OTC + PRESCRIPTION', 6.6, 15.6, 6.5, { fill: MID }),
+        Tx('STAIRS', 9.35, 15.6, 8.5, { weight: 700 }),
+        Tx('LIFT', 11.9, 10.7, 8.5, { weight: 700 }),
+        Tx('STORE', 11.85, 14.6, 8, { weight: 700, fill: MID }),
+        Tx('PHARMACY', 14.9, 11.7, 11, { weight: 700, fill: '#b45309' }),
+        Tx('PRESCRIPTION COUNTER', 14.1, 10.8, 7, { fill: MID }),
+        Tx('CASUALTY / EMT', 19.6, 15.6, 10.5, { weight: 700, fill: '#b91c1c' }),
+        Tx('MAIN ENTRANCE', 3.15, 15.3, 9, { fill: MID }),
+        Tx('🏥 CITY HOSPITAL — GROUND FLOOR', 0.4, 8.35, 13, { weight: 800, fill: BLUE }),
+        Tx('24 × 16 m · OPD · PHARMACY · CASUALTY', 14.7, 8.35, 9, { fill: MID }),
+      );
+      return { page, objects, name: 'Hospital — Ground Floor (24×16 m)' };
+    }
+
+    if (kind === 'hosp2') {
+      /* ================= FIRST FLOOR ================= */
+      objects.push(
+        Box(0, 0, 9, 7, RF, RS), Box(9, 0, 9, 7, RF, RS),
+        Box(18, 0, 6, 3.5, RF, RS), Box(18, 3.5, 6, 3.5, RF, RS),
+        Box(0, 9, 9, 7, RF, RS),
+        Box(11.5, 9, 2, 3, RF, RS), Box(11.5, 12, 2, 4, RF, RS),
+        Box(13.5, 9, 5.5, 7, RF, RS),
+        Box(19, 9, 5, 3.5, RF, RS), Box(19, 12.5, 5, 3.5, RF, RS),
+        /* y=9 corridor wall — gaps: 4–5 ICU · 10–11 stairs · 12–13 lift · 15–16 recovery · 21–22 W.C. */
+        Ac('wall', 2, 9, 4, 0.2, 0),
+        Ac('wall', 7.5, 9, 5, 0.2, 0),
+        Ac('wall', 11.5, 9, 1, 0.2, 0),
+        Ac('wall', 14, 9, 2, 0.2, 0),
+        Ac('wall', 18.5, 9, 5, 0.2, 0),
+        Ac('wall', 23, 9, 2, 0.2, 0),
+        A('door', 4, 8.5, 0.9, 0.9),
+        A('door', 10, 8.5, 0.9, 0.9),
+        A('opening', 12, 8.9, 1, 0.2),
+        A('door', 15, 8.5, 0.9, 0.9),
+        A('door', 21, 8.5, 0.9, 0.9),
+        /* dividers + corridor wall y=7 (gaps 2.5–3.5, 11.5–12.5, 19.5–20.5) */
+        Ac('wall', 9, 3.5, 7, 0.2, 90),
+        Ac('wall', 18, 3.5, 7, 0.2, 90),
+        Ac('wall', 21.5, 3.5, 7, 0.2, 90),
+        Ac('wall', 1.25, 7, 2.5, 0.2, 0),
+        Ac('wall', 7.5, 7, 6, 0.2, 0),
+        Ac('wall', 13, 7, 5, 0.2, 0),
+        Ac('wall', 18, 7, 3, 0.2, 0),
+        Ac('wall', 22.25, 7, 3.5, 0.2, 0),
+        A('door', 2.5, 6.5, 0.9, 0.9), A('door', 11.5, 6.5, 0.9, 0.9),
+        A('door', 19.5, 6.5, 0.9, 0.9),
+        Ac('wall', 21.5, 12.5, 5, 0.2, 0),                /* W.C. M | F */
+        /* ward dividers inside rooms (bed bays) — none: open wards */
+        /* MALE WARD — 8 beds (2 rows × 4) */
+        ...Bed(0.6, 1.0), ...Bed(2.55, 1.0), ...Bed(4.5, 1.0), ...Bed(6.45, 1.0),
+        ...Bed(0.6, 3.9), ...Bed(2.55, 3.9), ...Bed(4.5, 3.9), ...Bed(6.45, 3.9),
+        /* FEMALE WARD — 8 beds */
+        ...Bed(9.6, 1.0), ...Bed(11.55, 1.0), ...Bed(13.5, 1.0), ...Bed(15.45, 1.0),
+        ...Bed(9.6, 3.9), ...Bed(11.55, 3.9), ...Bed(13.5, 3.9), ...Bed(15.45, 3.9),
+        /* ICU — 6 beds */
+        ...Bed(0.6, 10.0), ...Bed(2.55, 10.0), ...Bed(4.5, 10.0),
+        ...Bed(0.6, 13.0), ...Bed(2.55, 13.0), ...Bed(4.5, 13.0),
+        Box(0.6, 9.25, 0.9, 0.45, '#0f172a', '#0f172a', 2),
+        Box(2.55, 9.25, 0.9, 0.45, '#0f172a', '#0f172a', 2),
+        /* RECOVERY — 6 beds */
+        ...Bed(14.0, 10.0), ...Bed(15.95, 10.0), ...Bed(17.9, 10.0),
+        ...Bed(14.0, 13.0), ...Bed(15.95, 13.0), ...Bed(17.9, 13.0),
+        /* nurse / doctor */
+        A('counter', 18.4, 4.3, 2.3, 0.9),
+        A('desk', 18.4, 0.5, 1.4, 0.8), A('officechair', 18.9, 1.45, 0.6, 0.6),
+        /* stairs / lift / linen */
+        A('stairs', 9.15, 10.2, 2.2, 4.4),
+        Box(11.6, 9.1, 1.8, 2.8, '#e2e8f0', '#64748b', 4),
+        Box(11.6, 12.3, 1.8, 0.3, '#cbd5e1', '#94a3b8'),
+        Box(11.6, 13.0, 1.8, 0.3, '#cbd5e1', '#94a3b8'),
+        /* washrooms */
+        A('washbasin', 19.3, 9.4, 0.7, 0.5), A('washbasin', 20.6, 9.4, 0.7, 0.5),
+        A('washbasin', 19.3, 12.9, 0.7, 0.5), A('washbasin', 20.6, 12.9, 0.7, 0.5),
+        /* labels */
+        Tx('GENERAL WARD — MALE (8 BEDS)', 0.5, 6.6, 10.5, { weight: 700, fill: BLUE }),
+        Tx('GENERAL WARD — FEMALE (8 BEDS)', 9.5, 6.6, 10.5, { weight: 700, fill: BLUE }),
+        Tx("DOCTOR'S ROOM", 18.4, 3.1, 9.5, { weight: 700 }),
+        Tx('NURSE STATION', 18.4, 6.6, 9.5, { weight: 700, fill: '#047857' }),
+        Tx('ICU — 6 BEDS · CRITICAL CARE', 0.5, 15.6, 10.5, { weight: 700, fill: '#b91c1c' }),
+        Tx('STAIRS', 9.35, 15.6, 8.5, { weight: 700 }),
+        Tx('LIFT', 11.9, 10.7, 8.5, { weight: 700 }),
+        Tx('LINEN + STORE', 11.6, 14.6, 7.5, { weight: 700, fill: MID }),
+        Tx('RECOVERY / OBSERVATION', 13.9, 15.6, 9.5, { weight: 700, fill: '#047857' }),
+        Tx('W.C. — M', 19.4, 12.1, 9, { weight: 700, fill: MID }),
+        Tx('W.C. — F', 19.4, 15.6, 9, { weight: 700, fill: MID }),
+        Tx('🏥 CITY HOSPITAL — FIRST FLOOR', 0.4, 8.35, 13, { weight: 800, fill: BLUE }),
+        Tx('24 × 16 m · WARDS · ICU · RECOVERY', 15.0, 8.35, 9, { fill: MID }),
+      );
+      return { page, objects, name: 'Hospital — First Floor (24×16 m)' };
+    }
+
+    /* ================= SECOND FLOOR ================= */
+    objects.push(
+      Box(0, 0, 7, 7, RF, RS), Box(7, 0, 7, 7, RF, RS),
+      Box(14, 0, 4, 3.5, RF, RS), Box(14, 3.5, 4, 3.5, RF, RS),
+      Box(18, 0, 6, 7, RF, RS),
+      Box(0, 9, 9, 7, RF, RS),
+      Box(11.5, 9, 2, 3, RF, RS), Box(11.5, 12, 2, 4, RF, RS),
+      Box(13.5, 9, 5.5, 7, RF, RS), Box(19, 9, 5, 7, RF, RS),
+      /* y=9 corridor wall — gaps: 4–5 physio · 10–11 stairs · 12–13 lift · 15–16 conference · 21–22 lounge */
+      Ac('wall', 2, 9, 4, 0.2, 0),
+      Ac('wall', 7.5, 9, 5, 0.2, 0),
+      Ac('wall', 11.5, 9, 1, 0.2, 0),
+      Ac('wall', 14, 9, 2, 0.2, 0),
+      Ac('wall', 18.5, 9, 5, 0.2, 0),
+      Ac('wall', 23, 9, 2, 0.2, 0),
+      A('door', 4, 8.5, 0.9, 0.9),
+      A('door', 10, 8.5, 0.9, 0.9),
+      A('opening', 12, 8.9, 1, 0.2),
+      A('door', 15, 8.5, 0.9, 0.9),
+      A('door', 21, 8.5, 0.9, 0.9),
+      /* dividers + corridor wall y=7 (gaps 2.5–3.5, 9.5–10.5, 15.5–16.5, 20.5–21.5) */
+      Ac('wall', 7, 3.5, 7, 0.2, 90),
+      Ac('wall', 14, 3.5, 7, 0.2, 90),
+      Ac('wall', 18, 3.5, 7, 0.2, 90),
+      Ac('wall', 1.25, 7, 2.5, 0.2, 0),
+      Ac('wall', 6.5, 7, 6, 0.2, 0),
+      Ac('wall', 13, 7, 5, 0.2, 0),
+      Ac('wall', 18.5, 7, 4, 0.2, 0),
+      Ac('wall', 22.75, 7, 2.5, 0.2, 0),
+      A('door', 2.5, 6.5, 0.9, 0.9), A('door', 9.5, 6.5, 0.9, 0.9),
+      A('door', 15.5, 6.5, 0.9, 0.9), A('door', 20.5, 6.5, 0.9, 0.9),
+      Ac('wall', 16, 3.5, 4, 0.2, 0),                    /* scrub | sterile */
+      /* OT — 1 */
+      Box(2.3, 2.5, 2.3, 1.1, OTF, OTS, 6),
+      Box(2.6, 1.1, 1.7, 0.5, '#d1fae5', OTS, 4),
+      Box(2.4, 4.4, 0.7, 0.7, '#ccfbf1', OTS, 35),
+      /* OT — 2 */
+      Box(9.3, 2.5, 2.3, 1.1, OTF, OTS, 6),
+      Box(9.6, 1.1, 1.7, 0.5, '#d1fae5', OTS, 4),
+      Box(9.4, 4.4, 0.7, 0.7, '#ccfbf1', OTS, 35),
+      /* scrub + sterile */
+      Box(14.3, 0.5, 1.4, 0.6, '#ccfbf1', OTS, 4),
+      Box(14.3, 4.1, 1.4, 0.6, '#fef3c7', '#d97706', 4),
+      Box(16.4, 4.1, 1.4, 0.6, '#fef3c7', '#d97706', 4),
+      Box(14.3, 5.4, 3.4, 0.35, '#fde68a', '#d97706'),
+      /* admin */
+      A('meetingtable', 19.2, 1.0, 2.6, 1.4),
+      A('desk', 22.0, 4.6, 1.5, 0.8), A('officechair', 22.4, 5.5, 0.6, 0.6),
+      /* physio */
+      Box(1.0, 10.4, 3.2, 1.8, '#fef3c7', '#d97706', 6),
+      A('sofa', 5.6, 14.6, 2.0, 0.9),
+      /* core */
+      A('stairs', 9.15, 10.2, 2.2, 4.4),
+      Box(11.6, 9.1, 1.8, 2.8, '#e2e8f0', '#64748b', 4),
+      Box(11.6, 12.3, 1.8, 0.3, '#cbd5e1', '#94a3b8'),
+      Box(11.6, 13.0, 1.8, 0.3, '#cbd5e1', '#94a3b8'),
+      /* conference + lounge */
+      A('meetingtable', 14.6, 11.0, 3.8, 1.7),
+      A('sofa', 19.5, 10.0, 2.0, 0.9), A('sofa', 21.8, 10.0, 2.0, 0.9),
+      A('tv', 21.0, 13.4, 1.9, 1.05),
+      A('plant', 19.4, 15.0, 0.55, 0.55),
+      /* labels */
+      Tx('OPERATION THEATRE — 1', 0.4, 6.6, 10, { weight: 700, fill: '#047857' }),
+      Tx('OPERATION THEATRE — 2', 7.4, 6.6, 10, { weight: 700, fill: '#047857' }),
+      Tx('SCRUB', 14.3, 3.1, 9, { weight: 700, fill: '#047857' }),
+      Tx('STERILE STORE', 14.3, 6.6, 8.5, { weight: 700, fill: '#b45309' }),
+      Tx('ADMIN & OFFICE', 18.4, 6.6, 10, { weight: 700, fill: BLUE }),
+      Tx('PHYSIOTHERAPY & REHAB', 0.5, 15.6, 10, { weight: 700, fill: '#b45309' }),
+      Tx('STAIRS', 9.35, 15.6, 8.5, { weight: 700 }),
+      Tx('LIFT', 11.9, 10.7, 8.5, { weight: 700 }),
+      Tx('STORE', 11.85, 14.6, 8, { weight: 700, fill: MID }),
+      Tx('CONFERENCE HALL', 14.2, 15.6, 10, { weight: 700, fill: BLUE }),
+      Tx("DOCTORS' LOUNGE", 19.5, 12.7, 9.5, { weight: 700, fill: '#047857' }),
+      Tx('🏥 CITY HOSPITAL — SECOND FLOOR', 0.4, 8.35, 13, { weight: 800, fill: BLUE }),
+      Tx('24 × 16 m · OT · STERILE · ADMIN', 15.2, 8.35, 9, { fill: MID }),
+    );
+    return { page, objects, name: 'Hospital — Second Floor (24×16 m)' };
+  }
+
+  if (kind === 'hosp4') {
+    /* ===== HOSPITAL FRONT ELEVATION — 3 floors · sign board · ACP cladding facade ===== */
+    const page = { w: U(16), h: U(12.4), bg: '#ffffff' };
+    const Box = (x, y, ww, hh, fill, stroke, rx = 0) => ({
+      id: id(), type: 'rect', x: U(x), y: U(y), w: U(ww), h: U(hh), rot: 0,
+      fill, stroke: stroke || fill, sw: 1.5, rx,
+    });
+    const objects = [
+      /* ground line + building mass (14 m wide, 9.5 m tall = G+2) */
+      { id: id(), type: 'line', x: U(0.3), y: U(10.8), w: U(15.4), h: 0, rot: 0, stroke: '#0f172a', fill: 'none', sw: 4 },
+      Box(1.0, 1.3, 14, 9.5, '#f8fafc', '#334155', 2),
+      /* floor bands */
+      Box(1.0, 7.1, 14, 0.28, '#e2e8f0', '#94a3b8'),
+      Box(1.0, 3.8, 14, 0.28, '#e2e8f0', '#94a3b8'),
+      /* ACP cladding pilasters — left & right on 1st + 2nd floor */
+      A('acpcladding', 1.1, 4.1, 1.3, 3.0),
+      A('acpcladding', 13.6, 4.1, 1.3, 3.0),
+      A('acpcladding', 1.1, 7.4, 1.3, 3.3),
+      A('acpcladding', 13.6, 7.4, 1.3, 3.3),
+      /* 2nd floor windows */
+      A('window', 3.0, 1.9, 1.6, 1.5), A('window', 5.6, 1.9, 1.6, 1.5),
+      A('window', 8.2, 1.9, 1.6, 1.5), A('window', 10.8, 1.9, 1.6, 1.5),
+      /* 1st floor windows */
+      A('window', 3.0, 5.2, 1.6, 1.5), A('window', 5.6, 5.2, 1.6, 1.5),
+      A('window', 8.2, 5.2, 1.6, 1.5), A('window', 10.8, 5.2, 1.6, 1.5),
+      /* ---- ground floor: medical store · entrance · OPD glazing ---- */
+      A('shutter', 2.2, 8.3, 2.4, 2.4),
+      A('signboard', 2.15, 7.5, 2.5, 0.6, { label: 'MEDICAL STORE' }),
+      A('entrance', 6.7, 7.6, 2.6, 3.1),
+      A('canopy', 6.4, 7.35, 3.2, 0.45),
+      A('glazing', 10.3, 8.2, 3.0, 2.4),
+      A('glowsign', 10.4, 7.5, 2.4, 0.55, { label: 'EMERGENCY' }),
+      /* ---- top: fascia band + main sign board ---- */
+      A('fascia', 0.7, 0.55, 14.6, 0.8, { label: 'CITY HOSPITAL' }),
+      A('signboard', 5.4, 0.15, 5.2, 1.0, { label: 'CITY HOSPITAL' }),
+      /* dimension lines */
+      A('dimension', 1.0, 10.95, 14, 0.42, { label: '16000 mm' }),
+      A('dimension', 10.9, 5.84, 9.5, 0.42, { rot: -90, label: '11600 mm' }),  /* center at x15.65 */
+      /* decor + notes */
+      A('plant', 0.4, 10.2, 0.5, 0.5),
+      A('plant', 15.05, 10.2, 0.5, 0.5),
+      Tx('HOSPITAL — FRONT ELEVATION (3 FLOORS)', 1.0, 11.75, 13, { weight: 800, fill: '#1d4ed8' }),
+      Tx('ACP 4 mm cladding · sign board 5.2×1.0 m · glass entrance + fascia · sizes in mm', 1.0, 12.1, 8, { fill: MID }),
+    ];
+    return { page, objects, name: 'Hospital — Front Elevation (ACP facade)' };
+  }
+
   /* blank */
   return {
     page: { w: U(12), h: U(8), bg: '#ffffff' },
@@ -2095,6 +2759,15 @@ const TEMPLATES = [
   { id: 'foodpack', name: 'Food To-Go Set', desc: 'Pizza box, meal box, cup, pouch' },
   { id: 'productline', name: 'Product Lineup', desc: 'Bottle, can, cup, jar, tube, carton' },
   { id: 'recce', name: 'Recce / Site Survey', desc: 'Dimensioned front elevation + measurement table + checklist' },
+  { id: 'fabrication', name: 'Steel Fabrication Drawing', desc: 'Base plate + column detail, welds, dims, title block' },
+  { id: 'electrical', name: 'Electrical Layout', desc: 'Lights, sockets, switches, cable routes + legend' },
+  { id: 'cutlist', name: 'Furniture Cut List', desc: 'Table plan + side elevation + dimensioned cut list' },
+  { id: 'gate', name: 'Sliding Gate Drawing', desc: 'MS gate elevation — bars, lock, wheels, sizes' },
+  { id: 'hoarding', name: 'Flex Hoarding Mockup', desc: '8×4 ft board on wall — print + dimension notes' },
   { id: 'tourexec', name: 'Store Tour (Design → Execution)', desc: 'Pitch board: Affinity design to installed mockup' },
+  { id: 'hosp1', name: 'Hospital — Ground Floor (24×16 m)', desc: 'OPD ×3, reception, medical store, pharmacy, casualty' },
+  { id: 'hosp2', name: 'Hospital — First Floor (24×16 m)', desc: 'Male/female wards (8 beds each), ICU, recovery' },
+  { id: 'hosp3', name: 'Hospital — Second Floor (24×16 m)', desc: '2 operation theatres, sterile, admin, conference' },
+  { id: 'hosp4', name: 'Hospital — Front Elevation (3 floors)', desc: 'Sign board + ACP cladding facade, fascia, glazing' },
   { id: 'blank', name: 'Blank Canvas', desc: 'Start from an empty 12×8 m page' },
 ];

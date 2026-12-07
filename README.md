@@ -17,22 +17,51 @@ Design clean, beautiful 2D layouts straight in your browser: floor plans, retail
 | | |
 |---|---|
 | 🖱️ **Minimal tools** | Select, Box, Circle, Wall, Text, Hand — 6 buttons, zero confusion. |
-| 📦 **105+ ready-made items** | Racks, gondolas, shelves, counters, checkout + backwall, islands, mannequins, storefronts, glazing, fascia, cladding, shutters, signboards, banners, standees, lightboxes, wall art, plants, fitting rooms, desks, chairs, sofas, dining tables… |
+| 📦 **115+ ready-made items** | Racks, gondolas, shelves, counters, checkout + backwall, islands, mannequins, storefronts, glazing, fascia, cladding, shutters, signboards, banners, standees, lightboxes, wall art, plants, fitting rooms, desks, chairs, sofas, dining tables… |
 | 📣 **Advertising & branding** | Billboards, glow signs, LED boards, flex frames, roll-up standees, acrylic letters, wall murals, tent cards, shelf talkers, backdrops, flag banners, brand marks… |
-| 📐 **Fabrication & planning** | Auto-measure dimension lines (live m labels), cut lines, bend lines, drill holes, section & level marks (±0.00), angles, C-channels, box sections, perforated sheets, LED routes, cables… |
+| 📐 **Fabrication & planning** | Auto-measure dimension lines (live m labels), cut lines, bend lines, drill holes, section & level marks (±0.00), **I-beams, pipe sections, brackets, weld symbols, north arrow, scale bar, title block, revision cloud, sockets & switch boards**, angles, C-channels, box sections, perforated sheets, LED routes, cables… |
 | 📦 **Packaging & dielines** | Tuck-end carton dielines with fold/glue guides, mailer boxes, gift & pizza boxes, sleeves, pouches, sachets, paper bags, bottles, cans, cups, jars, tubes, mugs, meal boxes, labels, sticker sheets, books, tees… |
-| 🎬 **Mockup & Store Tour** | Design-window (Affinity-style), approved-artwork stamp, print & material roll, installed storefront, **sign board, ACP cladding, standee, arch gate** mockups — plus a ready **Store Tour: Design → Execution** pitch-board template (every mockup layer exploded into separate editable objects) and a standalone [`store-tour-deck.html`](store-tour-deck.html) presentation. |
-| 🗂 **Layers panel** | Right panel me har object alag layer: click = select, double-click name = rename, 👁 hide/show, ▲▼ order — Affinity-style list, canvas aur export dono me hidden chhup jata hai. |
-| 🚀 **18 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Recce / Site Survey** (dimensioned elevation + measurement table), **Store Tour (Design→Execution)**, Blank. |
-| ✍️ **Edit text inline** | Double-click any text or sign label and type. Hindi, English — anything. |
-| 📐 **Real-world units** | Pick **m · ft · in · mm** from the top bar — every position, size, badge, dimension line and label switches instantly. Adaptive professional grid (0.25 / 0.5 / 2 m tiers + centre cross) with 0.5 m snap keeps layouts clean. |
+| 🎬 **Mockup & Store Tour** | Design-window (Affinity-style), approved-artwork stamp, print & material roll, installed storefront, **sign board, ACP cladding, standee, arch gate, engraved nameplate** mockups — plus a ready **Store Tour: Design → Execution** pitch-board template (every mockup layer exploded into separate editable objects) and a standalone [`store-tour-deck.html`](store-tour-deck.html) presentation. |
+| 🗂 **Layers panel (minimal)** | Sirf **naam + 👁** — baki controls (▲▼ order, 🗑 delete) row ko **hover/select** karne pe. Double-click = rename. Canvas aur export dono me hidden chhup jata hai. |
+| 🚀 **27 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Recce / Site Survey**, **Steel Fabrication Drawing**, **Electrical Layout**, **Furniture Cut List**, **Sliding Gate Drawing**, **Flex Hoarding Mockup**, **Store Tour (Design→Execution)**, **Hospital — Ground / First / Second Floor (24×16 m each: OPD, wards, ICU, OT…)** + **Hospital Front Elevation (3 floors, ACP facade + sign board)**, Blank. |
+| ✍️ **Edit text inline** | Double-click any text or sign label and type. Hindi, English — anything. **Khali karke Enter = text hatao** (default label gayab). |
+| ✂️ **Ungroup / Explode** | Sign board, storefront, mockup — kisi bhi item ko **Ctrl+Shift+G** (ya props me ✂️ Ungroup) se todo: har rect/line/text/path **alag layer** ban jata hai — text badlo, part delete karo, resize karo. Fixed-text item par double-click = seedha ungroup hint. |
+| 📐 **Real-world units** | Pick **m · ft · in · mm** from the top bar — every position, size, badge, dimension line and label switches instantly. Adaptive professional grid (**1 in / 1 ft** tiers + centre cross) with **snap = 1 in on every page** (drag · resize · shapes sab 1-in grid par) keeps layouts clean. Quick page presets: Shop / Store / Room / Front + **Flex 6×3 ft · Board 8×4 ft**. |
 | ↔️ **Align & arrange** | Smart guides — drag near another object and a pink line snaps it into perfect alignment. Left/centre/right/top/middle/bottom align (1 object → aligns to page), layer order, centre-on-page. |
 | 🔍 **Bottom zoom bar** | Floating pill at the bottom: `− 100% + · ⛶ Fit · 100%` with live cursor coordinates — canvas up top stays clear. |
 | 🖥️ **Full-width canvas** | ◧ ◨ buttons (top bar) hide the side panels for maximum working space. |
 | ↩️ **Undo anything** | Full undo/redo history. Kids can't break it. |
-| 📤 **Export** | **PNG** (crisp image) · **SVG** (vector, opens in Illustrator/Inkscape) · **JSON** project save/load. |
+| 📤 **Export** | **PNG** (crisp image) · **JPG** (white-bg, chat/WhatsApp ke liye) · **SVG** (vector, opens in Illustrator/Inkscape) · **JSON** project save/load. |
+| 🖼 **Image / logo import** | Apne device se PNG/JPG — logo, photo, brand mark — seedha canvas pe (offline, koi upload nahi). Resize/rotate/opacity/drag sab normal object jaisa. |
+| 🔗 **Group · Flip · Opacity** | 2+ objects → **🔗 Group** (ek click = poora group select/move) · **⇄ ⇅ Flip** mirror · **Opacity %** transparency. **Ungroup** wapas alag. |
+| ⇤⇥ **Distribute · dash styles** | 3+ select → equal gaps (horizontal/vertical) · rect/line pe **Solid / Dashed / Dotted** stroke — borders ab controllable. |
+| 📱 **Mobile-first PWA (CAD-grade touch)** | Phone/tablet pe full editor: **pinch-zoom**, **long-press = right-click menu**, **double-tap = text edit**, on-screen **nudge pad** (fine CAD move), **Shift+drag = straight orthogonal line**, safe-area aware, page-zoom blocked. **Add to Home Screen** → installable app, offline chalta hai (service worker, zero server). rAF-coalesced rendering — hospital jaisi 100+ object layouts bhi smooth. |
 | 📱 **Works everywhere** | Desktop, tablet or phone — responsive drawers, touch drawing, pinch-to-zoom, any modern browser (Chrome, Firefox, Safari, Edge). 100% offline. |
 | 🎨 **Clean by default** | Minimal line-art style — your layouts look tidy from the first click. |
+
+---
+
+## 🏆 Why LayoutBuddy? (CorelDRAW · Canva · Affinity · Adobe analysis ke baad)
+
+Duniya ka har 2D kaam — **fabrication, signage, interior, electrical, carpentry, packaging, events** — aaj bhi ya to mehenge tools (CorelDRAW/Adobe) ya sirf templates wale tools (Canva) se hota hai. In sabki analysis karke LayoutBuddy me yeh **special** banaya gaya:
+
+| Kaam | CorelDRAW 2026 | Adobe CC | Canva Pro | Affinity | **LayoutBuddy** |
+|---|---|---|---|---|---|
+| Price (India) | ₹50,740/yr ya ₹1.1L | ₹32,568/yr | ₹4,000/yr | FREE | **FREE** |
+| Install / OS | Win/Mac heavy | Win/Mac heavy | Browser | Win/Mac install | **Browser — kisi bhi PC/mobile** |
+| Internet | Install + activate | 99-din check | Hamesha | Offline after activate | **100% offline, ek zip** |
+| Measurement | Manual | Manual | ❌ nahi | Manual | **📏 Tape: tap = W×H dimension line** |
+| Fabrication symbols | ✅ | ✅ | ❌ | ✅ | **✅ cut · bend · weld · section · title block · scale bar** |
+| Ready templates | ✅ | ✅ | ✅ (mostly social) | ❌ | **27 — shop, recce, fab dwg, gate, electrical, cut list, 3-floor hospital…** |
+| Zero dependency | ❌ | ❌ | ❌ | ❌ | **✅ no build, no server, no account** |
+
+**Analysis se seekhe aur implement kiye:**
+- **CorelDRAW seekha** → smart alignment + tape measure (tap pe size likho) + title block / scale bar jaise drawing tools
+- **Canva seekha** → one-click templates + quick page sizes (Flex 6×3 ft, Board 8×4 ft)
+- **Affinity seekha** → free, fast, all-in-one — bina install, browser me hi
+- **Adobe seekha** → professional precision: accurate dimensions, self-consistent drawings (6000 = 800+3500+500+1200 jaisa recce me)
+
+**Ye world ke in kaam ke liye ready hai:** shop & floor plans · site recce · steel fabrication drawings · sliding gates · electrical layouts · furniture cut lists · signage & hoarding mockups · packaging dielines · storefront facades · store-tour pitch decks.
 
 ---
 
@@ -84,7 +113,7 @@ server {
 }
 ```
 
-Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = **poora open-source 2D layout software**: editor, 105+ items, 18 templates, PNG/SVG/JSON exports — fully editable SVG output jo Illustrator / Inkscape / Affinity me khulta hai. MIT ✅
+Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = **poora open-source 2D layout software**: editor, 117 items, 27 templates, PNG/JPG/SVG/JSON exports — fully editable SVG output jo Illustrator / Inkscape / Affinity me khulta hai. MIT ✅
 
 ---
 
@@ -116,7 +145,9 @@ Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = 
 
 | Key | Action |
 |---|---|
-| `V` `R` `C` `L` `T` `H` | Select · Box · Circle · Wall · Text · Hand |
+| `V` `R` `C` `L` `T` `M` `H` | Select · Box · Circle · Wall · Text · **Tape measure** · Hand |
+| `M` + drag | Measure tape — live distance in current unit (m/ft/in/mm), drops a dimension line; `Shift` = 45° snap |
+| `M` + tap a shape | Write the shape’s size — W dimension below + H dimension on the right (live unit labels) |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy · Cut · Paste |
 | `Ctrl+D` / `Ctrl+A` | Duplicate / Select all |
@@ -139,12 +170,16 @@ Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = 
 layoutbuddy/
 ├── index.html            # the whole app (open it directly)
 ├── logo.png              # brand mark (favicon + UI logo)
+├── icon-192.png          # PWA icon (install on phone)
+├── icon-512.png          # PWA icon (store-quality)
+├── manifest.webmanifest  # installable app manifest (Add to Home Screen)
+├── sw.js                 # offline cache (service worker — http/https only)
 ├── store-tour-deck.html  # standalone Design → Execution presentation deck
 ├── css/
-│   └── style.css         # UI styles
+│   └── style.css         # UI styles (incl. mobile/touch optimization)
 ├── js/
-│   ├── assets.js         # item library (105+ SVG drawings) + 18 templates
-│   └── app.js            # editor: canvas, tools, undo, export
+│   ├── assets.js         # item library (117 SVG drawings) + 27 templates
+│   └── app.js            # editor: canvas, tools, undo, export, touch UX
 ├── LICENSE               # MIT
 └── README.md
 ```

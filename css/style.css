@@ -92,7 +92,7 @@ kbd {
 
 /* ---------- layers panel ---------- */
 #layersHead { position: static; }
-#layerCount { float: right; color: var(--accent); }
+#layerCount { float: right; color: var(--accent); font-size: 11px; font-weight: 600; opacity: .75; }
 #layerList { padding: 4px 8px 18px; display: flex; flex-direction: column; gap: 4px; }
 .layer {
   display: flex; align-items: center; gap: 6px;
@@ -105,7 +105,9 @@ kbd {
 .lay-eye { border: 0; background: none; font-size: 12px; cursor: pointer; padding: 0 1px; line-height: 1; }
 .lay-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lay-name-input { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; padding: 2px 4px; border: 1px solid var(--accent); border-radius: 5px; outline: none; font-family: inherit; }
-.lay-ops { display: flex; gap: 3px; }
+/* minimal rows: ▲▼🗑 stay hidden until the row is hovered or selected */
+.lay-ops { display: none; gap: 3px; }
+.layer:hover .lay-ops, .layer.sel .lay-ops { display: flex; }
 .lay-btn {
   width: 20px; height: 18px; border: 1px solid var(--line); background: #fff;
   border-radius: 5px; font-size: 9px; line-height: 1; color: var(--muted);
@@ -446,4 +448,65 @@ body.dragging * { cursor: grabbing !important; }
   #zoombar { left: 8px; right: 8px; bottom: 10px; justify-content: center; }
   #hintCard { left: 8px; right: 8px; width: auto; }
   .modal-card { padding: 20px 16px; border-radius: 14px; }
+}
+
+/* ======================= MOBILE / TOUCH OPTIMIZATION (r16) ======================= */
+/* kill double-tap zoom delay + ghost taps on UI controls */
+button, .tpl, .tbtn, .fbtn, .zbtn, .tool, .layer, .item, a { touch-action: manipulation; }
+body { -webkit-touch-callout: none; }
+
+/* notches / home-indicator safe areas */
+#topbar {
+  padding-left: calc(12px + env(safe-area-inset-left, 0px));
+  padding-right: calc(12px + env(safe-area-inset-right, 0px));
+}
+#zoombar { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- context menu (right-click / long-press) ---------- */
+#ctxMenu {
+  position: fixed; z-index: 90; min-width: 200px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, .32);
+  padding: 6px; display: flex; flex-direction: column; gap: 2px;
+}
+#ctxMenu[hidden] { display: none; }
+#ctxMenu button {
+  text-align: left; padding: 10px 12px; min-height: 44px; border-radius: 8px;
+  font-size: 14px; touch-action: manipulation;
+}
+#ctxMenu button:hover, #ctxMenu button:focus { background: var(--accent-soft); outline: none; }
+#ctxMenu button.danger { color: var(--danger); }
+#ctxMenu hr { border: none; border-top: 1px solid var(--line); margin: 4px 2px; }
+
+/* ---------- nudge pad: CAD-style fine move on phones ---------- */
+#nudgePad {
+  position: absolute;
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  display: none;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(2, 46px) auto;
+  gap: 4px; z-index: 35;
+}
+body.has-sel #nudgePad { display: grid; }
+@media (min-width: 641px) { body.has-sel #nudgePad { display: none; } }
+#nudgePad button {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  font-size: 18px; box-shadow: var(--shadow); touch-action: manipulation;
+  color: var(--ink);
+}
+#nudgePad button:active { background: var(--accent-soft); border-color: var(--accent); }
+#nudgePad button:nth-child(1) { grid-column: 2; grid-row: 1; }
+#nudgePad button:nth-child(2) { grid-column: 1; grid-row: 2; }
+#nudgePad button:nth-child(3) { grid-column: 2; grid-row: 2; }
+#nudgePad button:nth-child(4) { grid-column: 3; grid-row: 2; }
+#nudgePad .nudge-step { grid-column: 1 / -1; font-size: 10px; color: var(--muted); text-align: center; }
+
+/* smoother scene updates: let the compositor own transforms during drags */
+#world { will-change: transform; }
+
+/* layers: bigger op buttons when revealed on touch screens */
+@media (max-width: 640px) {
+  .lay-btn { width: 28px; height: 26px; font-size: 12px; }
+  .lay-eye { font-size: 14px; }
 }

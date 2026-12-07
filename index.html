@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>LayoutBuddy — Simple 2D Layout Designer</title>
-<meta name="description" content="Free, open-source 2D layout designer for retail shops, floor plans, facades, signage, racks, counters and more. So simple, kids can use it.">
+<meta name="description" content="Free, open-source 2D layout designer for shops, floor plans, facades, signage, fabrication drawings, electrical plans, mockups and more. So simple, kids can use it.">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="LayoutBuddy">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -34,6 +41,9 @@
     <button class="tbtn" data-tool="text" title="Place text (T)">
       <span class="ic">T</span><span class="tl">Text</span><kbd>T</kbd>
     </button>
+    <button class="tbtn" data-tool="measure" title="Measure tape — drag any distance, or tap a shape to write its W×H (M) / माप टेप">
+      <span class="ic">📏</span><span class="tl">Tape</span><kbd>M</kbd>
+    </button>
     <button class="tbtn" data-tool="hand" title="Pan the view (H) — or hold Space">
       <span class="ic">✋</span><span class="tl">Hand</span><kbd>H</kbd>
     </button>
@@ -48,7 +58,9 @@
     <button class="fbtn" data-cmd="open" title="Open a saved project (JSON)">📂 <span>Open</span></button>
     <button class="fbtn" data-cmd="save" title="Save project (Ctrl+S)">💾 <span>Save</span></button>
     <button class="fbtn primary" data-cmd="png" title="Export as PNG image">⬇ <span>PNG</span></button>
+    <button class="fbtn" data-cmd="jpg" title="Export as JPG (white background)">⬇ <span>JPG</span></button>
     <button class="fbtn" data-cmd="svg" title="Export as SVG vector">⬇ <span>SVG</span></button>
+    <button class="fbtn" data-cmd="imgimport" title="Import logo/photo from this device — offline, no upload / लोगो जोड़ें">🖼 <span>Image</span></button>
   </div>
 
   <div class="group spacer"></div>
@@ -92,7 +104,16 @@
         <button class="tpl" data-tpl="foodpack">🍕 Food pack</button>
         <button class="tpl" data-tpl="productline">🧴 Product line</button>
         <button class="tpl" data-tpl="recce">📏 Recce survey</button>
+        <button class="tpl" data-tpl="fabrication">🔩 Fabrication dwg</button>
+        <button class="tpl" data-tpl="electrical">💡 Electrical plan</button>
+        <button class="tpl" data-tpl="cutlist">🪚 Cut list</button>
+        <button class="tpl" data-tpl="gate">🛠️ Sliding gate</button>
+        <button class="tpl" data-tpl="hoarding">🖼️ Hoarding mockup</button>
         <button class="tpl" data-tpl="tourexec">🎬 Store tour</button>
+        <button class="tpl" data-tpl="hosp1">🏥 Hospital Gr. floor</button>
+        <button class="tpl" data-tpl="hosp2">🏥 Hospital 1st floor</button>
+        <button class="tpl" data-tpl="hosp3">🏥 Hospital 2nd floor</button>
+        <button class="tpl" data-tpl="hosp4">🏥 Hospital front elevation</button>
         <button class="tpl" data-tpl="blank">⬜ Blank page</button>
       </div>
     </div>
@@ -137,6 +158,27 @@
       <button class="zbtn wide" data-cmd="z100" title="Actual size, 100% / असली साइज़">100%</button>
     </div>
 
+    <!-- touch precision nudge pad (phones — CAD-style fine move) -->
+    <div id="nudgePad" aria-label="Nudge pad">
+      <button data-nudge="0,-1" title="Nudge up / ऊपर">↑</button>
+      <button data-nudge="-1,0" title="Nudge left / बाएँ">←</button>
+      <button data-nudge="0,1" title="Nudge down / नीचे">↓</button>
+      <button data-nudge="1,0" title="Nudge right / दाएँ">→</button>
+      <span class="nudge-step">4 px</span>
+    </div>
+
+    <!-- context menu: right-click (desktop) / long-press (mobile) -->
+    <div id="ctxMenu" hidden>
+      <button data-cmd="dup">⧉ Duplicate</button>
+      <button data-cmd="copy">📋 Copy</button>
+      <button data-cmd="paste">📌 Paste</button>
+      <button data-cmd="ungroup">✂️ Ungroup</button>
+      <button data-cmd="front">⏩ Bring to front</button>
+      <button data-cmd="back">⏪ Send to back</button>
+      <hr>
+      <button data-cmd="del" class="danger">🗑 Delete</button>
+    </div>
+
     <!-- inline text editor MUST live inside #stage: its left/top are stage-relative -->
     <input id="inlineEdit" type="text" hidden spellcheck="false">
   </section>
@@ -153,12 +195,13 @@
 <footer id="statusbar">
   <span id="stSel">Nothing selected</span>
   <span class="grow"></span>
-  <span class="tip" id="stTip">Wheel = zoom · Space+drag = pan · Pink line = smart align · Esc = cancel</span>
+  <span class="tip" id="stTip">Wheel = zoom · Space+drag = pan · Pink = smart align · long-press = menu · M = tape · Esc = cancel</span>
 </footer>
 
 <!-- ======================= OVERLAYS ======================= -->
 <div id="toast" role="status"></div>
 <input type="file" id="fileInput" accept=".json,application/json" hidden>
+<input type="file" id="imgInput" accept="image/*" hidden>
 
 <div id="helpModal" hidden>
   <div class="modal-card">
@@ -175,6 +218,8 @@
           <li><b>Undo</b> any mistake with <kbd>Ctrl</kbd>+<kbd>Z</kbd>. When happy — export <b>⬇ PNG</b> or <b>⬇ SVG</b>.</li>
           <li><b>Smart guides</b> — drag near another object's edge and a pink line snaps it into perfect alignment. ◧ ◨ buttons (top-right) hide side panels for a full-width canvas.</li>
           <li><b>Sizes in your unit</b> — pick <b>m / ft / in / mm</b> from the top bar; every position, size and label follows.</li>
+          <li><b>Edit any text</b> — double-click text or a sign label. Fixed text? <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<b>Ungroup</b>) breaks the item into parts — then change or delete each part. Layers panel: <b>🗑</b> deletes that layer.</li>
+          <li><b>Logo / photo</b> — 🖼 Image se device se PNG/JPG daalo (offline, upload nahi). <b>🔗 Group</b> se 2+ objects ek unit; <b>⇄ ⇅</b> flip, <b>Opacity %</b> transparency, <b>⇤⇥</b> equal gaps, <b>Stroke style</b> dashed/dotted, <b>⬇ JPG</b> export.</li>
         </ol>
       </div>
       <div>
@@ -186,13 +231,27 @@
           <li>ग़लती हो तो <kbd>Ctrl</kbd>+<kbd>Z</kbd> दबाएँ। पसंद आने पर <b>⬇ PNG</b> में सेव करें।</li>
           <li><b>स्मार्ट गाइड</b> — किसी ऑब्जेक्ट के किनारे के पास खींचें, गुलाबी लाइन बिल्कुल एलाइन कर देगी। ◧ ◨ बटन साइड पैनल छुपाकर कैनवास बड़ा करते हैं।</li>
           <li><b>अपनी इकाई में साइज़</b> — ऊपर से <b>m / ft / in / mm</b> चुनें; पोज़िशन, साइज़ और लेबल सब उसी में दिखेंगे।</li>
+          <li><b>कोई भी टेक्स्ट बदलें</b> — टेक्स्ट/साइन पर <b>डबल-क्लिक</b>। फिक्स्ड टेक्स्ट हो तो <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<b>Ungroup</b>) — आइटम के पार्ट अलग हो जाएँगे, हर को अलग से बदलें/हटाएँ। लेयर पैनल में <b>🗑</b> से लेयर डिलीट।</li>
+          <li><b>लोगो/फ़ोटो</b> — 🖼 Image से डिवाइस से PNG/JPG जोड़ें (ऑफ़लाइन, कोई अपलोड नहीं)। <b>🔗 Group</b> से 2+ चीज़ें एक यूनिट; <b>⇄ ⇅</b> फ़्लिप, <b>Opacity %</b> पारदर्शिता, <b>⇤⇥</b> बराबर गैप, <b>Stroke style</b> डैश्ड/डॉटेड, <b>⬇ JPG</b> एक्सपोर्ट।</li>
         </ol>
       </div>
     </div>
 
+    <h3>🏆 Why LayoutBuddy?</h3>
+    <p>CorelDRAW (₹50,000+/yr) · Adobe (₹32,000/yr) · Canva (templates only) jaisi power — <b>browser me, 100% free, offline, zero install</b>. Fabrication, signage, electrical, furniture, packaging, <b>3-floor hospital plan + front elevation</b> tak ke <b>27 ready templates</b> + cut / bend / weld / title-block jaise professional symbols. Aur <b>tap = size likho 📏</b> — koi tool nahi, koi course nahi.</p>
+    <p class="hi">दुनिया के हर 2D काम के लिए — फ़ैब्रिकेशन, साइनेज, इंटीरियर, इलेक्ट्रिकल — बस ब्राउज़र खोलो, टेम्पलेट चुनो, टैप करो, साइज़ लिखवाओ!</p>
+
     <h3>⌨️ Shortcuts</h3>
     <table class="keys">
-      <tr><td><kbd>V</kbd> <kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>T</kbd> <kbd>H</kbd></td><td>Select · Box · Circle · Wall · Text · Hand</td></tr>
+      <tr><td><kbd>V</kbd> <kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>T</kbd> <kbd>M</kbd> <kbd>H</kbd></td><td>Select · Box · Circle · Wall · Text · Tape · Hand</td></tr>
+      <tr><td><kbd>M</kbd> + drag</td><td>Measure tape — live distance in current unit, drops a dimension line (Shift = 45°)</td></tr>
+      <tr><td><kbd>M</kbd> + tap a shape</td><td>Write the shape’s size — W below + H on the right, in current unit / शेप का साइज़ लिखो</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td><b>Ungroup</b> — break an item into editable parts; text change karo, har part alag delete / आइटम के पार्ट अलग करो</td></tr>
+      <tr><td><b>🗑</b> (layers panel)</td><td>Delete that single layer / वह लेयर अलग से हटाएँ</td></tr>
+      <tr><td><b>🔗 Group</b> / ✂️ Ungroup</td><td>Props me — 2+ select karke Group = ek click poora group; Ungroup = wapas alag / ग्रुप बनाएँ-तोड़ें</td></tr>
+      <tr><td><b>⇄ Flip H</b> · <b>⇅ Flip V</b></td><td>Mirror selection left-right / up-down · <b>⇥ ⇤</b> Distribute (3+ = equal gaps) / आर-पार, बराबर गैप</td></tr>
+      <tr><td><b>⬇ JPG</b> · <b>🖼 Image</b></td><td>JPG export (white bg) · import logo/photo from device (offline) /लोगो जोड़ें</td></tr>
+      <tr><td><b>📱 Mobile / touch</b></td><td>Pinch = zoom · <b>long-press</b> = menu · <b>double-tap</b> = edit · nudge pad = fine move · <b>Shift+drag</b> = straight line · Home screen pe install karo (offline) / स्ट्रेट ड्रैग</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Undo / Redo</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> / <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Copy / Paste / Duplicate</td></tr>
       <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select all</td></tr>

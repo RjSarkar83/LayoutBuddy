@@ -5,17 +5,19 @@
 'use strict';
 
 /* ---------- constants ---------- */
-const SNAP = 20;      // 0.5 m snap grid (40 units = 1 m)
-const MINOR = 20;     // minor grid line step
-const MAJOR = 80;     // major grid line step
-const MIN_SIZE = 8;   // 0.2 m minimum object size
+const SNAP = 1.016;   // 1-inch drag-snap step (1 in = 0.0254 m × 40 px)
+const MINOR = 1.016;  // minor grid line step = 1 inch (1 in = 0.0254 m × 40 px)
+const MAJOR = 12.192; // major grid line step = 1 foot (12 in)
+const MIN_SIZE = 1.016; // 1-inch minimum object size
 
 /* ---------- tiny helpers ----------
    NOTE: `f` and `esc` are defined in assets.js (shared global scope) —
    do NOT redeclare them here, it would throw a SyntaxError. */
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const snapv = (v) => Math.round(v / SNAP) * SNAP;
+/* snap step = 1 inch on every page (40 px = 1 m → 1 in = 1.016 px) */
+const snapStep = () => SNAP;
+const snapv = (v) => { const s = snapStep(); return Math.round(v / s) * s; };
 
 /* ---------- state ---------- */
 let uid = 1;
@@ -150,18 +152,21 @@ function objMarkup(o) {
 
   if (o.type === 'asset') {
     const a = ASSET_MAP[o.assetId];
-    inner = a ? a.draw(o.w, o.h, o.label || '') : '';
+    /* labelOff = user cleared the label → draw blank instead of the default text */
+    inner = a ? a.draw(o.w, o.h, o.labelOff ? ' ' : (o.label || '')) : '';
     hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
-    return `<g data-id="${o.id}" transform="translate(${f(o.x)} ${f(o.y)})${o.rot ? ` rotate(${f(o.rot)} ${f(o.w / 2)} ${f(o.h / 2)})` : ''}">${hit}${inner}</g>`;
+  } else if (o.type === 'image') {
+    inner = `<image href="${esc(o.src || '')}" x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" preserveAspectRatio="none"/>`;
+    hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
   }
   if (o.type === 'rect') {
-    inner = R(0, 0, o.w, o.h, { f: o.fill, s: o.stroke, sw: o.sw, rx: o.rx || 0 });
+    inner = R(0, 0, o.w, o.h, { f: o.fill, s: o.stroke, sw: o.sw, rx: o.rx || 0, dash: o.dash || '' });
     hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
   } else if (o.type === 'ellipse') {
     inner = E(o.w / 2, o.h / 2, o.w / 2, o.h / 2, { f: o.fill, s: o.stroke, sw: o.sw });
     hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
   } else if (o.type === 'line') {
-    inner = L(0, 0, o.w, o.h, { s: o.stroke, sw: o.sw, cap: o.cap });
+    inner = L(0, 0, o.w, o.h, { s: o.stroke, sw: o.sw, cap: o.cap, dash: o.dash || '' });
     if (o.arrow) {
       /* arrowhead at the (w,h) end, sized off the line width */
       const ang = Math.atan2(o.h, o.w);
@@ -175,10 +180,24 @@ function objMarkup(o) {
   } else if (o.type === 'text') {
     inner = `<text x="0" y="${f(o.fontSize)}" fill="${o.fill}" font-size="${f(o.fontSize)}" font-family="system-ui, 'Segoe UI', Roboto, sans-serif" font-weight="${o.weight || 400}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}>${esc(o.text)}</text>`;
     hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
+  } else if (o.type === 'path') {
+    /* exploded part: d lives in original draw coords → shift/scale into the box */
+    const sx = o._ow ? o.w / o._ow : 1;
+    const sy = o._oh ? o.h / o._oh : 1;
+    const tr = [];
+    if (sx !== 1 || sy !== 1) tr.push(`scale(${f(sx)} ${f(sy)})`);
+    if (o._lx || o._ly) tr.push(`translate(${f(-(o._lx || 0))} ${f(-(o._ly || 0))})`);
+    inner = `<path${tr.length ? ` transform="${tr.join(' ')}"` : ''} d="${esc(o.d || '')}" fill="${o.fill}" stroke="${o.stroke}" stroke-width="${f(o.sw)}"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}${o.join ? ` stroke-linejoin="${o.join}"` : ''}${o.cap ? ` stroke-linecap="${o.cap}"` : ''}/>`;
+    hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
   }
   /* rotation centre is LOCAL (after translate), i.e. the box middle */
   const rot = o.rot ? ` rotate(${f(o.rot)} ${f(o.w / 2)} ${f(o.h / 2)})` : '';
-  return `<g data-id="${o.id}" transform="translate(${f(o.x)} ${f(o.y)})${rot}">${hit}${inner}</g>`;
+  /* flip (mirror inside the box) + optional opacity — applied to every type */
+  const flip = (o.flipX || o.flipY)
+    ? `<g transform="translate(${f(o.flipX ? o.w : 0)} ${f(o.flipY ? o.h : 0)}) scale(${o.flipX ? -1 : 1} ${o.flipY ? -1 : 1})">`
+    : '';
+  const op = (o.op != null && +o.op < 1) ? ` opacity="${f(+o.op)}"` : '';
+  return `<g data-id="${o.id}" transform="translate(${f(o.x)} ${f(o.y)})${rot}"${op}>${flip}${hit}${inner}${flip ? '</g>' : ''}</g>`;
 }
 
 function gridMarkup() {
@@ -186,23 +205,25 @@ function gridMarkup() {
   const { w, h } = state.page;
   const z = state.zoom;
   const sw = 1 / z;
-  const minorPx = MINOR * z;          // on-screen spacing of the 0.5 m lines
-  const fine = MINOR / 2;             // 0.25 m sub-lines for deep zoom
+  const minorPx = MINOR * z;          // on-screen spacing of the 1-in lines
+  const fine = MINOR / 2;             // 0.5-in sub-lines for deep zoom
   let s = '';
   const vline = (x, color, w2) => { s += `<line x1="${f(x)}" y1="0" x2="${f(x)}" y2="${f(h)}" stroke="${color}" stroke-width="${f(w2 || sw)}"/>`; };
   const hline = (y, color, w2) => { s += `<line x1="0" y1="${f(y)}" x2="${f(w)}" y2="${f(y)}" stroke="${color}" stroke-width="${f(w2 || sw)}"/>`; };
 
+  /* zoomed way out → step majors up to 4 ft so lines stay readable */
+  const majStep = (MAJOR * z >= 5) ? MAJOR : MAJOR * 4;
   /* adaptive tiers: draw each level only when its screen spacing is readable */
-  if (fine * z >= 8 && minorPx > 60) {           // very zoomed in → 0.25 m lines
-    for (let x = 0; x <= w + 0.01; x += fine) { if (Math.abs(x % MINOR) < 0.01) continue; vline(x, '#f1f5fb'); }
-    for (let y = 0; y <= h + 0.01; y += fine) { if (Math.abs(y % MINOR) < 0.01) continue; hline(y, '#f1f5fb'); }
+  if (fine * z >= 7) {                             // very zoomed in → 0.5-in lines
+    for (let j = 1; j * fine <= w + 0.01; j += 2) vline(j * fine, '#f1f5fb');
+    for (let j = 1; j * fine <= h + 0.01; j += 2) hline(j * fine, '#f1f5fb');
   }
-  if (minorPx >= 7) {                             // 0.5 m minor grid
-    for (let x = 0; x <= w + 0.01; x += MINOR) { if (Math.abs(x % MAJOR) < 0.01) continue; vline(x, '#e3e9f2'); }
-    for (let y = 0; y <= h + 0.01; y += MINOR) { if (Math.abs(y % MAJOR) < 0.01) continue; hline(y, '#e3e9f2'); }
+  if (minorPx >= 7) {                              // 1-in minor grid
+    for (let k = 0; k * MINOR <= w + 0.01; k++) { if (k % 12 === 0) continue; vline(k * MINOR, '#e3e9f2'); }
+    for (let k = 0; k * MINOR <= h + 0.01; k++) { if (k % 12 === 0) continue; hline(k * MINOR, '#e3e9f2'); }
   }
-  for (let x = 0; x <= w + 0.01; x += MAJOR) vline(x, '#c9d3e2');   // 2 m major grid
-  for (let y = 0; y <= h + 0.01; y += MAJOR) hline(y, '#c9d3e2');
+  for (let k = 0; k * majStep <= w + 0.01; k++) vline(k * majStep, '#c9d3e2');   // 1-ft major grid
+  for (let k = 0; k * majStep <= h + 0.01; k++) hline(k * majStep, '#c9d3e2');
   vline(w / 2, '#c7d2fe', 1.3 / z);               // page centre cross
   hline(h / 2, '#c7d2fe', 1.3 / z);
   return s;
@@ -255,6 +276,19 @@ function uiMarkup() {
     const a = gd.a - 6 / z, b = gd.b + 6 / z;
     if (gd.axis === 'v') s += `<line x1="${f(gd.v)}" y1="${f(a)}" x2="${f(gd.v)}" y2="${f(b)}" stroke="#f43f5e" stroke-width="${f(gw)}" stroke-linecap="round"/>`;
     else s += `<line x1="${f(a)}" y1="${f(gd.v)}" x2="${f(b)}" y2="${f(gd.v)}" stroke="#f43f5e" stroke-width="${f(gw)}" stroke-linecap="round"/>`;
+  }
+
+  /* measure tool — live tape preview (blue dashed line + perpendicular ticks) */
+  if (state.gesture && state.gesture.type === 'measure' && state.gesture.x1 != null) {
+    const mg = state.gesture;
+    const mdx = mg.x1 - mg.ax, mdy = mg.y1 - mg.ay;
+    const md = Math.hypot(mdx, mdy) || 1;
+    const tlen = 7 / z;
+    const txx = (-mdy / md) * tlen, tyy = (mdx / md) * tlen;
+    s += `<line x1="${f(mg.ax)}" y1="${f(mg.ay)}" x2="${f(mg.x1)}" y2="${f(mg.y1)}" stroke="#2563eb" stroke-width="${f(2 / z)}" stroke-dasharray="${f(7 / z)} ${f(5 / z)}"/>`;
+    s += `<line x1="${f(mg.ax - txx)}" y1="${f(mg.ay - tyy)}" x2="${f(mg.ax + txx)}" y2="${f(mg.ay + tyy)}" stroke="#2563eb" stroke-width="${f(1.6 / z)}" stroke-linecap="round"/>`;
+    s += `<line x1="${f(mg.x1 - txx)}" y1="${f(mg.y1 - tyy)}" x2="${f(mg.x1 + txx)}" y2="${f(mg.y1 + tyy)}" stroke="#2563eb" stroke-width="${f(1.6 / z)}" stroke-linecap="round"/>`;
+    s += `<circle cx="${f((mg.ax + mg.x1) / 2)}" cy="${f((mg.ay + mg.y1) / 2)}" r="${f(3 / z)}" fill="#2563eb"/>`;
   }
 
   const ids = [...state.sel];
@@ -356,6 +390,34 @@ function renderAll() {
   renderProps();
   renderStatus();
   renderLayers();
+  document.body.classList.toggle('has-sel', state.sel.size > 0);
+}
+/* shared nudge (arrow keys + touch pad) — CAD-style fine move */
+function nudgeSel(dx, dy) {
+  if (!state.sel.size) return;
+  const before = snap();
+  [...state.sel].forEach((id) => { const o = byId(id); if (o) { o.x += dx; o.y += dy; } });
+  pushUndo(before);
+  renderAll();
+}
+/* rAF-coalesced scene renderer — drag/pinch hot path. First call in a frame
+   renders synchronously (keeps pointer semantics crisp); bursts inside the
+   same frame collapse into ONE rAF render → ≤2 draws/frame instead of N. */
+let sceneLast = 0, sceneRAF = 0;
+function scheduleScene() {
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (now - sceneLast >= 16) {
+    sceneLast = now;
+    renderScene();
+    return;
+  }
+  if (!sceneRAF) {
+    sceneRAF = requestAnimationFrame(() => {
+      sceneRAF = 0;
+      sceneLast = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      renderScene();
+    });
+  }
 }
 
 /* ============================================================
@@ -363,9 +425,10 @@ function renderAll() {
    ============================================================ */
 function layerName(o) {
   if (o.name) return o.name;
-  if (o.type === 'text') return String(o.text || 'Text').slice(0, 26);
+  if (o.type === 'text') return String(o.text || 'Text').slice(0, 20);
   if (o.type === 'asset') return (ASSET_MAP[o.assetId] || {}).name || 'Item';
-  return typeName(o);
+  /* minimal one-word labels for the layers list */
+  return ({ rect: 'Rect', ellipse: 'Circle', line: 'Line', path: 'Shape', image: 'Image' })[o.type] || typeName(o);
 }
 function renderLayers() {
   const list = $('#layerList');
@@ -375,16 +438,17 @@ function renderLayers() {
   const rows = [];
   for (let i = state.objects.length - 1; i >= 0; i--) {
     const o = state.objects[i];
-    rows.push(`<div class="layer${state.sel.has(o.id) ? ' sel' : ''}${o.hidden ? ' off' : ''}" data-lid="${o.id}" title="Click to select · double-click name to rename">
+    rows.push(`<div class="layer${state.sel.has(o.id) ? ' sel' : ''}${o.hidden ? ' off' : ''}" data-lid="${o.id}" title="Select · dbl-click = rename">
       <button class="lay-eye" data-lay="eye" title="Show / hide / छुपाएँ">${o.hidden ? '🚫' : '👁'}</button>
       <span class="lay-name">${esc(layerName(o))}</span>
       <span class="lay-ops">
-        <button class="lay-btn" data-lay="up" title="Bring forward / आगे">▲</button>
-        <button class="lay-btn" data-lay="down" title="Send backward / पीछे">▼</button>
+        <button class="lay-btn" data-lay="up" title="Forward / आगे">▲</button>
+        <button class="lay-btn" data-lay="down" title="Backward / पीछे">▼</button>
+        <button class="lay-btn" data-lay="del" title="Delete / हटाएँ">🗑</button>
       </span>
     </div>`);
   }
-  list.innerHTML = rows.join('') || '<div class="lay-empty">Canvas khali hai — koi object add karo</div>';
+  list.innerHTML = rows.join('') || '<div class="lay-empty">Khali — item add karo</div>';
 }
 function layerMove(id, dir) {
   const i = state.objects.findIndex((o) => o.id === id);
@@ -405,6 +469,16 @@ function layerHide(id) {
   if (o.hidden) state.sel.delete(id);
   pushUndo(before);
   renderAll();
+}
+function layerDelete(id) {
+  const i = state.objects.findIndex((o) => o.id === id);
+  if (i < 0) return;
+  const before = snap();
+  state.objects.splice(i, 1);
+  state.sel.delete(id);
+  pushUndo(before);
+  renderAll();
+  toast('Layer deleted ✓ (Ctrl+Z wapas laayega)');
 }
 function layerRename(id) {
   const row = document.querySelector(`.layer[data-lid="${id}"]`);
@@ -448,12 +522,15 @@ function layerRename(id) {
       if (btn.dataset.lay === 'eye') { layerHide(id); return; }
       if (btn.dataset.lay === 'up') { layerMove(id, 1); return; }
       if (btn.dataset.lay === 'down') { layerMove(id, -1); return; }
+      if (btn.dataset.lay === 'del') { layerDelete(id); return; }
     }
     if (e.target.closest('.lay-name-input')) return;
     if (e.shiftKey) {
-      if (state.sel.has(id)) state.sel.delete(id); else state.sel.add(id);
+      const mem = groupMembers(id);
+      const any = mem.some((m) => state.sel.has(m));
+      mem.forEach((m) => { if (any) state.sel.delete(m); else state.sel.add(m); });
     } else {
-      state.sel = new Set([id]);
+      state.sel = new Set(groupMembers(id));
     }
     renderAll();
   });
@@ -475,7 +552,7 @@ function u(v) { return v * 40; }            // meters → px
 const UNITS = {
   m:  { s: 1, dp: 2, step: 0.01 },
   ft: { s: 3.280839895, dp: 2, step: 0.01 },
-  in: { s: 39.37007874, dp: 2, step: 0.01 },
+  in: { s: 39.37007874, dp: 2, step: 1 },
   mm: { s: 1000, dp: 1, step: 1 },
 };
 function unitCfg() { return UNITS[state.unit] || UNITS.m; }
@@ -494,12 +571,31 @@ function areaToUnitStr(m2) {
 function fm(v) { return pxToUnit(v); }        // input-value helper (unit-aware)
 
 function typeName(o) {
-  return { rect: 'Rectangle', ellipse: 'Circle / Oval', line: 'Line / Wall', text: 'Text', asset: (ASSET_MAP[o.assetId] || {}).name || 'Item' }[o.type];
+  return { rect: 'Rectangle', ellipse: 'Circle / Oval', line: 'Line / Wall', text: 'Text', path: 'Shape (ungrouped part)', image: 'Image / Logo', asset: (ASSET_MAP[o.assetId] || {}).name || 'Item' }[o.type] || 'Object';
 }
 function hasLabel(o) {
   if (o.type !== 'asset') return false;
   const a = ASSET_MAP[o.assetId];
   return !!(a && a.draw.length >= 3);
+}
+/* visible default text of an asset's label slot (probe the draw with a marker) */
+function assetDefaultLabel(o) {
+  const a = ASSET_MAP[o.assetId];
+  if (!a || a.draw.length < 3) return '';
+  const texts = (m) => {
+    try {
+      const r = new DOMParser().parseFromString(
+        `<svg xmlns="http://www.w3.org/2000/svg">${m}</svg>`, 'image/svg+xml');
+      return [...r.documentElement.querySelectorAll('text')].map((t) => t.textContent);
+    } catch (e) { return []; }
+  };
+  try {
+    const MARK = '@@LB@@';
+    const t0 = texts(a.draw(o.w, o.h, ''));
+    const t1 = texts(a.draw(o.w, o.h, MARK));
+    for (let i = 0; i < t1.length; i++) if (t1[i] === MARK) return t0[i] || '';
+  } catch (e) { /* ignore */ }
+  return '';
 }
 /* quick-pick colour swatches (one-tap, no OS picker needed) */
 const SW_COLORS = ['#ffffff', '#f1f5f9', '#0f172a', '#dc2626', '#f59e0b', '#16a34a', '#2563eb', '#7c3aed', '#db2777'];
@@ -525,14 +621,16 @@ function renderProps() {
           <button class="chip" data-page="10x7">Store ${mToUnit(10)}×${mToUnit(7)}</button>
           <button class="chip" data-page="8x6">Room ${mToUnit(8)}×${mToUnit(6)}</button>
           <button class="chip" data-page="6.4x4">Front ${mToUnit(6.4)}×${mToUnit(4)}</button>
+          <button class="chip" data-page="1.8288x0.9144">Flex 6×3 ft</button>
+          <button class="chip" data-page="2.4384x1.2192">Board 8×4 ft</button>
         </div>
         <div class="row2">
-          <label>Width (${unitLabel()})<input type="number" data-page-prop="w" step="${unitCfg().step}" min="${mToUnit(1)}" max="${mToUnit(60)}" value="${fm(p.w)}"></label>
-          <label>Height (${unitLabel()})<input type="number" data-page-prop="h" step="${unitCfg().step}" min="${mToUnit(1)}" max="${mToUnit(60)}" value="${fm(p.h)}"></label>
+          <label>Width (${unitLabel()})<input type="number" data-page-prop="w" step="${unitCfg().step}" min="${mToUnit(0.3)}" max="${mToUnit(60)}" value="${fm(p.w)}"></label>
+          <label>Height (${unitLabel()})<input type="number" data-page-prop="h" step="${unitCfg().step}" min="${mToUnit(0.3)}" max="${mToUnit(60)}" value="${fm(p.h)}"></label>
         </div>
         <label class="iline">Background <input type="color" data-page-prop="bg" value="${p.bg}"></label>
         <label class="iline"><input type="checkbox" data-page-prop="grid" ${state.grid ? 'checked' : ''}> Show grid</label>
-        <label class="iline"><input type="checkbox" data-page-prop="snap" ${state.snap ? 'checked' : ''}> Snap to grid (${mToUnit(0.5)} ${unitLabel()})</label>
+        <label class="iline"><input type="checkbox" data-page-prop="snap" ${state.snap ? 'checked' : ''}> Snap to grid (${mToUnit(snapStep() / 40)} ${unitLabel()})</label>
       </div>
       <div class="p-head">💡 How to use</div>
       <div class="p-body tips">
@@ -566,6 +664,7 @@ function renderProps() {
       </div>`;
     }
     html += `<label>Rotation °<input type="number" data-prop="rot" step="15" value="${Math.round(o.rot || 0)}"></label>`;
+    html += `<label>Opacity % <span class="note">(पारदर्शिता)</span><input type="number" data-prop="op" min="5" max="100" step="5" value="${Math.round((o.op == null ? 1 : o.op) * 100)}"></label>`;
 
     if (o.type === 'text') {
       html += `<label>Text<textarea data-prop="text" rows="2">${esc(o.text)}</textarea></label>
@@ -575,7 +674,7 @@ function renderProps() {
         </div>
         <label>Color <input type="color" data-prop="fill" value="${o.fill}"></label>
         ${swatchRow('fill', o.fill)}`;
-    } else if (o.type === 'rect' || o.type === 'ellipse') {
+    } else if (o.type === 'rect' || o.type === 'ellipse' || o.type === 'path') {
       html += `<label>Fill <input type="color" data-prop="fill" value="${o.fill === 'none' ? '#ffffff' : o.fill}"></label>
         ${swatchRow('fill', o.fill)}
         <label class="iline"><input type="checkbox" data-prop="fillnone" ${o.fill === 'none' ? 'checked' : ''}> No fill (transparent)</label>
@@ -584,16 +683,26 @@ function renderProps() {
         <div class="row2">
           <label>Border width<input type="number" data-prop="sw" step="0.5" min="0.5" max="20" value="${o.sw}"></label>
           ${o.type === 'rect' ? `<label>Corner radius<input type="number" data-prop="rx" step="1" min="0" max="60" value="${o.rx || 0}"></label>` : '<label></label>'}
-        </div>`;
+        </div>
+        <label>Stroke style / बॉर्डर<select data-prop="dash">
+          <option value="" ${!o.dash ? 'selected' : ''}>Solid — सॉलिड</option>
+          <option value="6 4" ${o.dash === '6 4' ? 'selected' : ''}>Dashed — डैश्ड</option>
+          <option value="2 3" ${o.dash === '2 3' ? 'selected' : ''}>Dotted — डॉटेड</option>
+        </select></label>`;
     } else if (o.type === 'line') {
       html += `<label>Line color <input type="color" data-prop="stroke" value="${o.stroke}"></label>
         ${swatchRow('stroke', o.stroke)}
         <div class="row2">
           <label>Line width<input type="number" data-prop="sw" step="1" min="1" max="30" value="${o.sw}"></label>
           <label class="iline nobot"><input type="checkbox" data-prop="arrow" ${o.arrow ? 'checked' : ''}> Arrow</label>
-        </div>`;
+        </div>
+        <label>Stroke style / बॉर्डर<select data-prop="dash">
+          <option value="" ${!o.dash ? 'selected' : ''}>Solid — सॉलिड</option>
+          <option value="6 4" ${o.dash === '6 4' ? 'selected' : ''}>Dashed — डैश्ड</option>
+          <option value="2 3" ${o.dash === '2 3' ? 'selected' : ''}>Dotted — डॉटेड</option>
+        </select></label>`;
     } else if (hasLabel(o)) {
-      html += `<label>Label text<input type="text" data-prop="label" placeholder="(default text)" value="${esc(o.label || '')}"></label>`;
+      html += `<label>Label text <span class="note">(khali = text hatao)</span><input type="text" data-prop="label" placeholder="(default text)" value="${esc(o.labelOff ? '' : (o.label || assetDefaultLabel(o)))}"></label>`;
     } else if (o.type === 'asset') {
       html += `<p class="note">This item has a built-in style. Use position, size & rotation — or pick a coloured Basic shape.</p>`;
     }
@@ -619,12 +728,36 @@ function renderProps() {
       <button class="btn sq" data-align="m" title="${t('Align middle')}">↕</button>
       <button class="btn sq" data-align="b" title="${t('Align bottom')}">⤓</button>
     </div>`;
+    html += `<div class="btnrow">
+      <button class="btn sq" data-cmd="fliph" title="Flip horizontally — mirror left/right / आर-पार पलटें">⇄ Flip H</button>
+      <button class="btn sq" data-cmd="flipv" title="Flip vertically — mirror up/down / ऊपर-नीचे पलटें">⇅ Flip V</button>`;
+    if (ids.length >= 3) {
+      html += `<button class="btn sq" data-align="dh" title="Distribute horizontally — equal gaps / बराबर गैप">⇥ ⇤</button>
+      <button class="btn sq" data-align="dv" title="Distribute vertically — equal gaps / बराबर गैप">⤒ ⤓</button>`;
+    }
+    html += `</div>`;
   }
 
   html += `<div class="btnrow wide-row">
       <button class="btn grow" data-cmd="dup">⧉ Duplicate</button>
       <button class="btn grow danger" data-cmd="del">🗑 Delete</button>
-    </div></div>`;
+    </div>`;
+  /* Group / Ungroup actions */
+  {
+    const obs = ids.map((id) => byId(id)).filter(Boolean);
+    const hasAsset = obs.some((ob) => ob.type === 'asset');
+    const gset = new Set(obs.map((ob) => ob.gid).filter(Boolean));
+    const inOneGroup = gset.size === 1 && obs.length > 1;
+    const canGroup = obs.length >= 2 && !inOneGroup;
+    const canUngroup = gset.size > 0 || hasAsset;
+    if (canGroup || canUngroup) {
+      html += `<div class="btnrow wide-row">`;
+      if (canGroup) html += `<button class="btn grow" data-cmd="group" title="Selected ko ek unit banao — click se poora group select / ग्रुप बनाएँ">🔗 Group</button>`;
+      if (canUngroup) html += `<button class="btn grow" data-cmd="ungroup" title="Group ya item ke parts alag karo — Ctrl+Shift+G / अलग करें">✂️ Ungroup</button>`;
+      html += `</div>`;
+    }
+  }
+  html += `</div>`;
   propsEl.innerHTML = html;
 }
 
@@ -681,6 +814,184 @@ function deleteSel() {
   renderAll();
   toast('Deleted — Ctrl+Z to undo');
 }
+
+/* ============================================================
+   Ungroup (explode): break an asset into editable primitive
+   parts — rect / ellipse / line / text / path — so every
+   text can be changed or removed and each part deleted alone.
+   ============================================================ */
+function explodeSel() {
+  const before = snap();
+  /* 1) plain multi-object groups → just clear the gid */
+  let ungrouped = 0;
+  [...state.sel].forEach((id) => {
+    const o = byId(id);
+    if (o && o.gid) { delete o.gid; ungrouped++; }
+  });
+  const assets = [...state.sel].map(byId).filter((o) => o && o.type === 'asset' && ASSET_MAP[o.assetId]);
+  if (!assets.length) {
+    if (ungrouped) {
+      pushUndo(before);
+      renderAll();
+      toast(`Ungrouped ${ungrouped} objects ✓ / ग्रुप तोड़ा`);
+      return;
+    }
+    toast('Ungroup ke liye item chuno — phir uske parts alag ho jayenge');
+    return;
+  }
+  const newSel = new Set();
+  let count = 0;
+  for (const o of assets) {
+    const parts = explodeAsset(o);
+    if (!parts.length) continue;
+    const idx = state.objects.indexOf(o);
+    if (idx < 0) continue;
+    state.objects.splice(idx, 1, ...parts);
+    parts.forEach((p) => newSel.add(p.id));
+    count += parts.length;
+  }
+  if (!count) {
+    if (ungrouped) { pushUndo(before); renderAll(); toast(`Ungrouped ${ungrouped} ✓`); }
+    else toast('Is item ke parts alag nahi ho sake');
+    return;
+  }
+  state.sel = newSel;
+  pushUndo(before);
+  renderAll();
+  toast(`Ungroup ✓ — ${count} parts: text badlo 📝 · har part alag delete 🗑`);
+}
+
+function explodeAsset(o) {
+  const a = ASSET_MAP[o.assetId];
+  if (!a) return [];
+  let markup = '';
+  try { markup = a.draw(o.w, o.h, o.labelOff ? ' ' : (o.label || '')); } catch (e) { return []; }
+  if (!markup || typeof markup !== 'string') return [];
+  let root;
+  try {
+    root = new DOMParser().parseFromString(
+      `<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`, 'image/svg+xml').documentElement;
+  } catch (e) { return []; }
+  if (!root || root.tagName === 'parsererror' || root.tagName === 'html') return [];
+
+  const out = [];
+  const rot = o.rot || 0;
+  const th = rot * Math.PI / 180, cos = Math.cos(th), sin = Math.sin(th);
+  const R = (vx, vy) => [vx * cos - vy * sin, vx * sin + vy * cos];   /* SVG rotate matrix */
+  const Ac = [o.w / 2, o.h / 2];
+  const [rAx, rAy] = R(Ac[0], Ac[1]);
+  /* rotate a point around the asset centre (for baked-rotation parts) */
+  const rotP = (px, py) => { const [rx, ry] = R(px - Ac[0], py - Ac[1]); return [Ac[0] + rx, Ac[1] + ry]; };
+  /* place a primitive box (top-left L, size C) so the whole asset rotation
+     lands exactly where the asset used to draw it */
+  const place = (lx, ly, pw, ph) => {
+    /* asset flipped → mirror the part's local box first (content flip = flag) */
+    if (o.flipX) lx = o.w - lx - pw;
+    if (o.flipY) ly = o.h - ly - ph;
+    const [rLx, rLy] = R(lx, ly);
+    const C = [pw / 2, ph / 2];
+    const [rCx, rCy] = R(C[0], C[1]);
+    return {
+      x: o.x + Ac[0] + rLx - rAx + rCx - C[0],
+      y: o.y + Ac[1] + rLy - rAy + rCy - C[1],
+      rot,
+    };
+  };
+  const num = (v, d = 0) => { const n = parseFloat(v); return isNaN(n) ? d : n; };
+  const base = () => ({ hidden: !!o.hidden, flipX: !!o.flipX, flipY: !!o.flipY });
+
+  const visit = (el) => {
+    const tag = (el.tagName || '').toLowerCase();
+    if (tag === 'g' || tag === 'svg') { [...el.children].forEach(visit); return; }
+    const st = (n) => el.getAttribute(n);
+
+    if (tag === 'rect') {
+      const w = num(st('width')), h = num(st('height'));
+      if (!(w > 0) || !(h > 0)) return;
+      out.push(Object.assign(base(), place(num(st('x')), num(st('y')), w, h), {
+        id: newId(), type: 'rect', w, h,
+        fill: st('fill') || 'none', stroke: st('stroke') || '#334155',
+        sw: num(st('stroke-width'), 1.5), rx: num(st('rx')),
+        dash: st('stroke-dasharray') || '',
+      }));
+    } else if (tag === 'circle') {
+      const r = num(st('r'));
+      if (!(r > 0)) return;
+      out.push(Object.assign(base(), place(num(st('cx')) - r, num(st('cy')) - r, r * 2, r * 2), {
+        id: newId(), type: 'ellipse', w: r * 2, h: r * 2,
+        fill: st('fill') || 'none', stroke: st('stroke') || '#334155',
+        sw: num(st('stroke-width'), 1.5),
+      }));
+    } else if (tag === 'ellipse') {
+      const rx = num(st('rx')), ry = num(st('ry'));
+      if (!(rx > 0) || !(ry > 0)) return;
+      out.push(Object.assign(base(), place(num(st('cx')) - rx, num(st('cy')) - ry, rx * 2, ry * 2), {
+        id: newId(), type: 'ellipse', w: rx * 2, h: ry * 2,
+        fill: st('fill') || 'none', stroke: st('stroke') || '#334155',
+        sw: num(st('stroke-width'), 1.5),
+      }));
+    } else if (tag === 'line') {
+      let x1 = num(st('x1')), y1 = num(st('y1')), x2 = num(st('x2')), y2 = num(st('y2'));
+      /* asset flip → mirror the endpoints (bakes into geometry, no flag needed) */
+      if (o.flipX) { const t = x1; x1 = o.w - x2; x2 = o.w - t; }
+      if (o.flipY) { const t = y1; y1 = o.h - y2; y2 = o.h - t; }
+      if (rot) { const p1 = rotP(x1, y1), p2 = rotP(x2, y2); x1 = p1[0]; y1 = p1[1]; x2 = p2[0]; y2 = p2[1]; }
+      out.push(Object.assign(base(), {
+        id: newId(), type: 'line',
+        x: o.x + x1, y: o.y + y1, w: x2 - x1, h: y2 - y1, rot: 0,
+        stroke: st('stroke') || '#334155', sw: num(st('stroke-width'), 1.6),
+        cap: st('stroke-linecap') || 'butt',
+        dash: st('stroke-dasharray') || '',
+        flipX: false, flipY: false,
+      }));
+    } else if (tag === 'path') {
+      const d = st('d') || '';
+      if (!d) return;
+      /* bbox of the path in asset-local coords (browser), else full box */
+      let lx = 0, ly = 0, pw = o.w, ph = o.h;
+      try {
+        const svgTmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svgTmp.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden;visibility:hidden');
+        const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        probe.setAttribute('d', d);
+        svgTmp.appendChild(probe);
+        document.body.appendChild(svgTmp);
+        if (typeof probe.getBBox === 'function') {
+          const bb = probe.getBBox();
+          if (bb && bb.width > 0 && bb.height > 0) { lx = bb.x; ly = bb.y; pw = bb.width; ph = bb.height; }
+        }
+        svgTmp.remove();
+      } catch (e) { /* jsdom / no layout → keep full asset box */ }
+      out.push(Object.assign(base(), place(lx, ly, pw, ph), {
+        id: newId(), type: 'path', d,
+        w: pw, h: ph, _lx: lx, _ly: ly, _ow: pw, _oh: ph,
+        fill: st('fill') || 'none', stroke: st('stroke') || '#334155',
+        sw: num(st('stroke-width'), 1.5),
+        dash: st('stroke-dasharray') || '',
+        join: st('stroke-linejoin') || '',
+        cap: st('stroke-linecap') || '',
+      }));
+    } else if (tag === 'text') {
+      const fs = num(st('font-size'), 10);
+      const txt = el.textContent || '';
+      if (!txt) return;
+      const w = Math.max(18, txt.length * fs * 0.62);
+      const h = fs * 1.25;
+      const anchor = st('text-anchor') || 'start';
+      const tx = num(st('x'));
+      const lx = anchor === 'middle' ? tx - w / 2 : anchor === 'end' ? tx - w : tx;
+      const ly = num(st('y')) - fs;
+      out.push(Object.assign(base(), place(lx, ly, w, h), {
+        id: newId(), type: 'text', text: txt,
+        fontSize: fs, weight: num(st('font-weight'), 400),
+        fill: st('fill') || '#0f172a',
+        w, h,
+      }));
+    }
+  };
+  [...root.children].forEach(visit);
+  return out;
+}
 function duplicateSel() {
   if (!state.sel.size) return;
   const before = snap();
@@ -690,7 +1001,7 @@ function duplicateSel() {
     if (!o) return;
     const c = JSON.parse(JSON.stringify(o));
     c.id = newId();
-    c.x += SNAP; c.y += SNAP;
+    c.x += MAJOR; c.y += MAJOR;          /* offset 1 ft — visible + on 1-in grid */
     clones.push(c);
   });
   state.objects.push(...clones);
@@ -717,7 +1028,7 @@ function pasteClip() {
   const clones = clipboard.map((o) => {
     const c = JSON.parse(JSON.stringify(o));
     c.id = newId();
-    c.x += SNAP; c.y += SNAP;
+    c.x += MAJOR; c.y += MAJOR;          /* offset 1 ft — visible + on 1-in grid */
     return c;
   });
   state.objects.push(...clones);
@@ -765,9 +1076,60 @@ function centerOnPage() {
   pushUndo(before);
   renderAll();
 }
+/* ---------- groups: gid ties objects into one clickable unit ---------- */
+function groupMembers(id) {
+  const o = byId(id);
+  if (!o || !o.gid) return [id];
+  return state.objects.filter((x) => x.gid === o.gid).map((x) => x.id);
+}
+function groupSel() {
+  if (state.sel.size < 2) { toast('Select 2+ objects to group / कम से कम 2 ऑब्जेक्ट चुनें'); return; }
+  const before = snap();
+  const gid = 'g' + newId();
+  const n = state.sel.size;
+  [...state.sel].forEach((id) => { const o = byId(id); if (o) o.gid = gid; });
+  pushUndo(before);
+  renderAll();
+  toast(`Grouped ${n} objects ✓ / ग्रुप बना`);
+}
+function flipSel(axis) {
+  if (!state.sel.size) return;
+  const before = snap();
+  [...state.sel].forEach((id) => {
+    const o = byId(id);
+    if (!o) return;
+    if (axis === 'h') o.flipX = !o.flipX; else o.flipY = !o.flipY;
+  });
+  pushUndo(before);
+  renderAll();
+  toast(axis === 'h' ? 'Flipped ⇄ / आर-पार पलटा' : 'Flipped ⇅ / ऊपर-नीचे पलटा');
+}
+
 function alignSel(kind) {
   if (state.sel.size < 1) return;
   const before = snap();
+  /* distribute — equal gaps across 3+ objects */
+  if (kind === 'dh' || kind === 'dv') {
+    if (state.sel.size < 3) { toast('Select 3+ objects to distribute / 3+ चुनें'); return; }
+    const horiz = kind === 'dh';
+    const list = [...state.sel].map((id) => byId(id)).filter(Boolean)
+      .sort((a, b) => (horiz ? a.x - b.x : a.y - b.y));
+    const first = horiz ? list[0].x : list[0].y;
+    const lastO = list[list.length - 1];
+    const lastEdge = horiz ? lastO.x + lastO.w : lastO.y + lastO.h;
+    const total = list.reduce((s, ob) => s + (horiz ? ob.w : ob.h), 0);
+    const gap = (lastEdge - first - total) / (list.length - 1);
+    let cur = first + (horiz ? list[0].w : list[0].h) + gap;
+    for (let i = 1; i < list.length - 1; i++) {
+      const ob = list[i];
+      if (horiz) ob.x = cur; else ob.y = cur;
+      cur += (horiz ? ob.w : ob.h) + gap;
+    }
+    pushUndo(before);
+    renderAll();
+    toast('Distributed evenly ✓ / बराबर गैप');
+    return;
+  }
   /* one object → align to the page; several → align within the group */
   const u = state.sel.size === 1
     ? { x: 0, y: 0, w: state.page.w, h: state.page.h }
@@ -863,8 +1225,57 @@ function hideBadge() { badge.hidden = true; }
 /* active pointers — powers two-finger pinch zoom on touch devices */
 const ptrs = new Map();
 
+/* ============================================================
+   Touch UX: long-press context menu + double-tap edit
+   ============================================================ */
+let lpTimer = 0, lpX = 0, lpY = 0, lpMoved = false, tapT0 = 0;
+let lastTapT = 0, lastTapX = 0, lastTapY = 0;
+function cancelLongPress() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; } }
+function hitObjectAt(sx, sy) {
+  const [wx, wy] = screenToWorld(sx, sy);
+  for (let i = state.objects.length - 1; i >= 0; i--) {
+    const o = state.objects[i];
+    if (o.hidden) continue;
+    const b = aabb(o);
+    if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) return o.id;
+  }
+  return null;
+}
+function hideCtxMenu() { const m = $('#ctxMenu'); if (m) m.hidden = true; }
+function showCtxMenu(cx, cy, id) {
+  const menu = $('#ctxMenu');
+  if (!menu) return;
+  if (id && !state.sel.has(id)) {
+    state.sel = new Set(groupMembers(id));
+    renderAll();
+  }
+  const hasSel = state.sel.size > 0;
+  const obs = [...state.sel].map(byId).filter(Boolean);
+  menu.querySelectorAll('button').forEach((b) => {
+    const c = b.dataset.cmd;
+    if (c === 'paste') b.hidden = false;
+    else if (c === 'ungroup') b.hidden = !(obs.some((o) => o && o.type === 'asset') || obs.some((o) => o && o.gid));
+    else b.hidden = !hasSel;
+  });
+  menu.hidden = false;
+  const mw = menu.offsetWidth || 210, mh = menu.offsetHeight || 320;
+  menu.style.left = Math.max(4, Math.min(cx, window.innerWidth - mw - 8)) + 'px';
+  menu.style.top = Math.max(4, Math.min(cy, window.innerHeight - mh - 8)) + 'px';
+}
+
 svg.addEventListener('pointerdown', (e) => {
   if (editing) commitInline();
+  /* touch → arm long-press (context menu) + tap tracking (double-tap edit) */
+  if (e.pointerType === 'touch') {
+    lpMoved = false; lpX = e.clientX; lpY = e.clientY; tapT0 = Date.now();
+    cancelLongPress();
+    lpTimer = setTimeout(() => {
+      lpTimer = 0;
+      if (lpMoved) return;
+      showCtxMenu(lpX, lpY, hitObjectAt(lpX, lpY));
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* no vibrate */ }
+    }, 500);
+  }
   /* pinch is touch-only: mouse/pen never start a pinch session */
   if (e.pointerType === 'touch' || e.pointerType === 'pen') {
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -900,6 +1311,19 @@ svg.addEventListener('pointerdown', (e) => {
   const wp = screenToWorld(e.clientX, e.clientY);
   try { svg.setPointerCapture(e.pointerId); } catch (_) {}
 
+  /* measure tape — tap a shape → drop its W×H dims; drag → measure distance */
+  if (state.tool === 'measure') {
+    const hitEl = e.target.closest && e.target.closest('[data-id]');
+    const hitOb = hitEl ? byId(hitEl.dataset.id) : null;
+    if (hitOb) {
+      const b = aabb(hitOb);
+      state.gesture = { type: 'measureTap', id: hitOb.id, ax: wp[0], ay: wp[1], sx: e.clientX, sy: e.clientY, before: snap() };
+      setBadge(`${pxToUnitStr(b.w)} × ${pxToUnitStr(b.h)} ${unitLabel()}`, e.clientX, e.clientY);
+      return;
+    }
+    state.gesture = { type: 'measure', ax: wp[0], ay: wp[1], before: snap() };
+    return;
+  }
   /* draw tools work anywhere */
   if (state.tool === 'rect') {
     const before = snap();
@@ -982,11 +1406,13 @@ svg.addEventListener('pointerdown', (e) => {
   if (objEl) {
     const id = objEl.dataset.id;
     if (e.shiftKey) {
-      if (state.sel.has(id)) state.sel.delete(id); else state.sel.add(id);
+      const mem = groupMembers(id);
+      const any = mem.some((m) => state.sel.has(m));
+      mem.forEach((m) => { if (any) state.sel.delete(m); else state.sel.add(m); });
       renderAll();
       return;
     }
-    if (!state.sel.has(id)) state.sel = new Set([id]);
+    if (!state.sel.has(id)) state.sel = new Set(groupMembers(id));
     const g = { type: 'move', before: snap(), wp, orig: new Map(), u0: selAABB() };
     [...state.sel].forEach((sid) => {
       const o = byId(sid);
@@ -1005,6 +1431,11 @@ svg.addEventListener('pointerdown', (e) => {
 });
 
 svg.addEventListener('pointermove', (e) => {
+  /* finger moved → cancel long-press (it's a drag, not a hold) */
+  if (lpTimer && (Math.abs(e.clientX - lpX) > 10 || Math.abs(e.clientY - lpY) > 10)) {
+    lpMoved = true;
+    cancelLongPress();
+  }
   const wp = screenToWorld(e.clientX, e.clientY);
   $('#stCursor').textContent = `X ${pxToUnitStr(wp[0])} · Y ${pxToUnitStr(wp[1])} ${unitLabel()}`;
 
@@ -1021,8 +1452,8 @@ svg.addEventListener('pointermove', (e) => {
       state.pinch.mx = mx;
       state.pinch.my = my;
       const target = clamp(state.pinch.z0 * d / state.pinch.d0, 0.1, 6);
-      if (Math.abs(target - state.zoom) > 1e-9) zoomAt(target / state.zoom, mx - r.left, my - r.top);
-      else renderScene();
+      if (Math.abs(target - state.zoom) > 1e-9) zoomAt(target / state.zoom, mx - r.left, my - r.top, true);
+      else scheduleScene();
     }
     return;
   }
@@ -1030,10 +1461,35 @@ svg.addEventListener('pointermove', (e) => {
   const g = state.gesture;
   if (!g) return;
 
+  /* tap-on-shape: hold until it becomes a real drag (>12 px → tape drag) */
+  if (g.type === 'measureTap') {
+    if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 12) g.type = 'measure';
+    else return;
+  }
+
+  /* measure tape — live distance + Δ readout, Shift snaps to 45° */
+  if (g.type === 'measure') {
+    let x1 = state.snap ? snapv(wp[0]) : wp[0];
+    let y1 = state.snap ? snapv(wp[1]) : wp[1];
+    if (e.shiftKey) {
+      const dx0 = x1 - g.ax, dy0 = y1 - g.ay;
+      const d0 = Math.hypot(dx0, dy0);
+      const ang = Math.round(Math.atan2(dy0, dx0) / (Math.PI / 4)) * (Math.PI / 4);
+      x1 = g.ax + Math.cos(ang) * d0;
+      y1 = g.ay + Math.sin(ang) * d0;
+    }
+    g.x1 = x1; g.y1 = y1;
+    const dx = x1 - g.ax, dy = y1 - g.ay;
+    const d = Math.hypot(dx, dy);
+    setBadge(`${pxToUnitStr(d)} ${unitLabel()} · Δ ${pxToUnitStr(Math.abs(dx))} × ${pxToUnitStr(Math.abs(dy))}`, e.clientX, e.clientY);
+    scheduleScene();
+    return;
+  }
+
   if (g.type === 'pan') {
     state.pan.x = g.px + (e.clientX - g.sx);
     state.pan.y = g.py + (e.clientY - g.sy);
-    renderScene();
+    scheduleScene();
     return;
   }
 
@@ -1042,12 +1498,16 @@ svg.addEventListener('pointermove', (e) => {
       x: Math.min(g.ox, wp[0]), y: Math.min(g.oy, wp[1]),
       w: Math.abs(wp[0] - g.ox), h: Math.abs(wp[1] - g.oy),
     };
-    renderScene();
+    scheduleScene();
     return;
   }
 
   if (g.type === 'move') {
     let dx = wp[0] - g.wp[0], dy = wp[1] - g.wp[1];
+    /* CAD orthogonal drag: Shift locks movement to the dominant axis */
+    if (e.shiftKey) {
+      if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0;
+    }
     if (state.snap && g.u0) {
       dx = snapv(g.u0.x + dx) - g.u0.x;
       dy = snapv(g.u0.y + dy) - g.u0.y;
@@ -1076,7 +1536,7 @@ svg.addEventListener('pointermove', (e) => {
     });
     const u = selAABB();
     setBadge(`${pxToUnitStr(u.x)}, ${pxToUnitStr(u.y)} ${unitLabel()}`, e.clientX, e.clientY);
-    renderScene();
+    scheduleScene();
     return;
   }
 
@@ -1087,7 +1547,7 @@ svg.addEventListener('pointermove', (e) => {
     const r = applyResize(g, wp);
     o.x = r.x; o.y = r.y; o.w = r.w; o.h = r.h;
     setBadge(`${pxToUnitStr(r.w)} × ${pxToUnitStr(r.h)} ${unitLabel()}`, e.clientX, e.clientY);
-    renderScene();
+    scheduleScene();
     return;
   }
 
@@ -1101,7 +1561,7 @@ svg.addEventListener('pointermove', (e) => {
     if (deg > 180) deg -= 360;
     o.rot = Math.round(deg * 10) / 10;
     setBadge(`${Math.round(o.rot)}°`, e.clientX, e.clientY);
-    renderScene();
+    scheduleScene();
     return;
   }
 
@@ -1124,7 +1584,7 @@ svg.addEventListener('pointermove', (e) => {
     }
     if (g.handle === 'p1') { o.x = px; o.y = py; o.w = g.orig.x + g.orig.w - px; o.h = g.orig.y + g.orig.h - py; }
     else { o.w = px - o.x; o.h = py - o.y; }
-    renderScene();
+    scheduleScene();
     return;
   }
 
@@ -1141,7 +1601,7 @@ svg.addEventListener('pointermove', (e) => {
     }
     o.x = x; o.y = y; o.w = Math.max(0, w); o.h = Math.max(0, h);
     setBadge(`${pxToUnitStr(o.w)} × ${pxToUnitStr(o.h)} ${unitLabel()}`, e.clientX, e.clientY);
-    renderScene();
+    scheduleScene();
     return;
   }
 
@@ -1167,6 +1627,7 @@ svg.addEventListener('pointermove', (e) => {
 
 svg.addEventListener('pointerup', (e) => {
   ptrs.delete(e.pointerId);
+  cancelLongPress();
   if (state.pinch && ptrs.size < 2) state.pinch = null;
   const g = state.gesture;
   state.gesture = null;
@@ -1174,6 +1635,18 @@ svg.addEventListener('pointerup', (e) => {
   hideBadge();
   state.guides = [];
   if (!g) return;
+
+  /* quick untouched tap → double-tap detection (mobile dblclick) */
+  if (e.pointerType === 'touch' && tapT0 && !lpMoved && (Date.now() - tapT0) < 400) {
+    if (lastTapT && (Date.now() - lastTapT) < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 30) {
+      lastTapT = 0;
+      svg.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: e.clientX, clientY: e.clientY }));
+    } else {
+      lastTapT = Date.now();
+      lastTapX = e.clientX;
+      lastTapY = e.clientY;
+    }
+  }
 
   if (g.type === 'pan') return;
 
@@ -1185,8 +1658,54 @@ svg.addEventListener('pointerup', (e) => {
         const b = aabb(o);
         return b.x < m.x + m.w && b.x + b.w > m.x && b.y < m.y + m.h && b.y + b.h > m.y;
       });
-      if (m.add) hit.forEach((o) => state.sel.add(o.id));
-      else state.sel = new Set(hit.map((o) => o.id));
+      const hitIds = [];
+      hit.forEach((o) => groupMembers(o.id).forEach((m) => { if (!hitIds.includes(m)) hitIds.push(m); }));
+      if (m.add) hitIds.forEach((m) => state.sel.add(m));
+      else state.sel = new Set(hitIds);
+    }
+    renderAll();
+    return;
+  }
+
+  /* tap on a shape with the tape → write its size: W below + H on the right */
+  if (g.type === 'measureTap') {
+    const ob = byId(g.id);
+    if (ob) {
+      const b = aabb(ob);
+      const wDim = {
+        id: newId(), type: 'asset', assetId: 'dimension',
+        x: b.x, y: b.y + b.h + 20, w: b.w, h: 24, rot: 0,
+        stroke: '#334155', fill: '#ffffff', sw: 1.6,
+      };
+      const hDim = {
+        id: newId(), type: 'asset', assetId: 'dimension',
+        x: b.x + b.w + 28 - b.h / 2, y: b.y + b.h / 2 - 12, w: b.h, h: 24, rot: -90,
+        stroke: '#334155', fill: '#ffffff', sw: 1.6,
+      };
+      state.objects.push(wDim, hDim);
+      pushUndo(g.before);
+      state.sel = new Set([wDim.id, hDim.id]);
+    }
+    renderAll();
+    return;
+  }
+
+  /* measure tape → drop a live, unit-aware dimension line at the midpoint */
+  if (g.type === 'measure') {
+    if (g.x1 != null) {
+      const dx = g.x1 - g.ax, dy = g.y1 - g.ay;
+      const d = Math.hypot(dx, dy);
+      if (d >= 8) {
+        const o = {
+          id: newId(), type: 'asset', assetId: 'dimension',
+          x: (g.ax + g.x1) / 2 - d / 2, y: (g.ay + g.y1) / 2 - 12,
+          w: d, h: 24, rot: Math.atan2(dy, dx) * 180 / Math.PI,
+          stroke: '#334155', fill: '#ffffff', sw: 1.6,
+        };
+        state.objects.push(o);
+        pushUndo(g.before);
+        state.sel = new Set([o.id]);
+      }
     }
     renderAll();
     return;
@@ -1194,7 +1713,7 @@ svg.addEventListener('pointerup', (e) => {
 
   if (g.type === 'drawRect' || g.type === 'drawLine' || g.type === 'drawEllipse') {
     const o = byId(g.id);
-    const tiny = o && (Math.abs(o.w) < 5 && Math.abs(o.h) < 5);
+    const tiny = o && (Math.abs(o.w) < SNAP * 0.5 && Math.abs(o.h) < SNAP * 0.5);
     if (tiny || !o) {
       restore(g.before);   // discard the accidental tiny shape
       return;
@@ -1213,6 +1732,7 @@ svg.addEventListener('pointerup', (e) => {
 /* browser stole the touch (system gesture, rotation…) → abort cleanly */
 svg.addEventListener('pointercancel', (e) => {
   ptrs.delete(e.pointerId);
+  cancelLongPress();
   if (state.pinch && ptrs.size < 2) state.pinch = null;
   const g = state.gesture;
   state.gesture = null;
@@ -1248,7 +1768,20 @@ svg.addEventListener('dblclick', (e) => {
     const el = e.target.closest('[data-id]');
     if (el) { const t = byId(el.dataset.id); if (t && (t.type === 'text' || hasLabel(t))) o = t; }
   }
-  if (!o) return;
+  if (!o) {
+    /* fixed-text item under the cursor → tell the user how to edit it */
+    for (let i = state.objects.length - 1; i >= 0; i--) {
+      const t = state.objects[i];
+      if (t.type !== 'asset' || hasLabel(t)) continue;
+      const b = aabb(t);
+      if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h) {
+        toast('Fixed text? ✂️ Ungroup karo (Ctrl+Shift+G) — phir text badlo ya delete karo');
+        if (!state.sel.has(t.id)) { state.sel = new Set([t.id]); renderAll(); }
+        return;
+      }
+    }
+    return;
+  }
   if (!state.sel.has(o.id)) { state.sel = new Set([o.id]); renderAll(); }
   if (o.type === 'text') openInline(o, 'text');
   else openInline(o, 'label');
@@ -1260,9 +1793,13 @@ svg.addEventListener('wheel', (e) => {
   zoomAt(Math.exp(-e.deltaY * 0.0014), e.clientX - r.left, e.clientY - r.top);
 }, { passive: false });
 
-svg.addEventListener('contextmenu', (e) => e.preventDefault());
+/* right-click (desktop) / long-press (touch) → action menu */
+svg.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  showCtxMenu(e.clientX, e.clientY, hitObjectAt(e.clientX, e.clientY));
+});
 
-function zoomAt(factor, sx, sy) {
+function zoomAt(factor, sx, sy, deferred) {
   const z0 = state.zoom;
   const z1 = clamp(z0 * factor, 0.1, 6);
   const wx = (sx - state.pan.x) / z0;
@@ -1270,7 +1807,7 @@ function zoomAt(factor, sx, sy) {
   state.zoom = z1;
   state.pan.x = sx - wx * z1;
   state.pan.y = sy - wy * z1;
-  renderScene();
+  if (deferred) scheduleScene(); else renderScene();
   renderStatus();
 }
 function zoomStep(dir) {
@@ -1292,11 +1829,14 @@ function fitView() {
    Inline text editing
    ============================================================ */
 function openInline(o, field) {
+  if (editing && editing.id === o.id && editing.field === field) return;  /* dedupe (synthetic + native dblclick) */
   const b = objBox(o);
   const [sx, sy] = worldToScreen(b.x, b.y);
   inlineEdit.hidden = false;
-  inlineEdit.value = o[field] || '';
-  inlineEdit.placeholder = field === 'label' ? 'Type label…' : 'Type text…';
+  inlineEdit.value = field === 'label'
+    ? (o.labelOff ? '' : (o.label || assetDefaultLabel(o)))
+    : (o[field] || '');
+  inlineEdit.placeholder = field === 'label' ? 'Type label… (khali = text hatao)' : 'Type text…';
   inlineEdit.style.left = sx + 'px';
   inlineEdit.style.top = sy + 'px';
   inlineEdit.style.width = Math.max(90, b.w * state.zoom) + 'px';
@@ -1322,10 +1862,20 @@ function commitInline() {
   const o = byId(id);
   const val = inlineEdit.value;
   inlineEdit.hidden = true;
-  if (o && (o[field] || '') !== val) {
-    o[field] = val;
-    if (o.type === 'text') reflowText(o);
-    pushUndo(before);
+  if (o) {
+    if (field === 'label') {
+      /* empty input = remove the label text (labelOff), not "reset to default" */
+      const cur = o.labelOff ? '' : (o.label || assetDefaultLabel(o));
+      if (val !== cur) {
+        if (val === '') { o.label = ''; o.labelOff = true; }
+        else { o.label = val; o.labelOff = false; }
+        pushUndo(before);
+      }
+    } else if ((o[field] || '') !== val) {
+      o[field] = val;
+      if (o.type === 'text') reflowText(o);
+      pushUndo(before);
+    }
   }
   renderAll();
 }
@@ -1507,6 +2057,73 @@ function exportPNG() {
   img.onerror = () => { URL.revokeObjectURL(url); toast('PNG export failed'); };
   img.src = url;
 }
+function exportJPG() {
+  const { w, h, bg } = state.page;
+  const scale = clamp(1600 / w, 2, 6);
+  const svgStr = buildExportSVG();
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg || '#ffffff';   /* JPEG has no alpha — white base */
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob((b) => {
+      if (b) { download(b, `layoutbuddy-${stamp()}.jpg`); toast('JPG downloaded ✓'); }
+      else toast('JPG export failed');
+    }, 'image/jpeg', 0.92);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('JPG export failed'); };
+  img.src = url;
+}
+
+/* ---------- image / logo import (local file only — zero network) ---------- */
+function importImageFile() {
+  const el = $('#imgInput');
+  if (el) el.click();
+}
+function initImageImport() {
+  const el = $('#imgInput');
+  if (!el) return;
+  el.addEventListener('change', () => {
+    const file = el.files && el.files[0];
+    if (!file) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const before = snap();
+        let w = (im.naturalWidth || 200) / 40;    /* 40 px = 1 unit (PPM) */
+        let h = (im.naturalHeight || 200) / 40;
+        const maxW = state.page.w * 0.45;
+        if (w > maxW) { h *= maxW / w; w = maxW; }
+        w = Math.max(w, 4); h = Math.max(h, 3);
+        const r = stage.getBoundingClientRect();
+        const [cx, cy] = screenToWorld(r.left + r.width / 2, r.top + r.height / 2);
+        const o = {
+          id: newId(), type: 'image', src: rd.result,
+          x: snapv(cx - w / 2), y: snapv(cy - h / 2),
+          w, h, rot: 0, fill: '', stroke: '', sw: 0, op: 1,
+        };
+        state.objects.push(o);
+        state.sel = new Set([o.id]);
+        pushUndo(before);
+        renderAll();
+        el.value = '';
+        toast('Image added ✓ / इमेज जुड़ गई');
+      };
+      im.onerror = () => toast('Could not read image / इमेज नहीं पढ़ी जा सकी');
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+initImageImport();
 function saveJSON() {
   const data = { app: 'layoutbuddy', version: 1, unit: state.unit, page: state.page, objects: state.objects };
   download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `layoutbuddy-${stamp()}.json`);
@@ -1529,18 +2146,28 @@ fileInput.addEventListener('change', () => {
         bg: /^#[0-9a-f]{6}$/i.test(d.page.bg || '') ? d.page.bg : '#ffffff',
       };
       state.objects = d.objects
-        .filter((o) => o && ['asset', 'rect', 'ellipse', 'line', 'text'].includes(o.type))
-        .map((o) => ({
-          id: typeof o.id === 'string' ? o.id : newId(),
-          type: o.type, assetId: o.assetId,
-          x: +o.x || 0, y: +o.y || 0,
-          w: +o.w || 40, h: +o.h || 40,
-          rot: +o.rot || 0,
-          fill: o.fill || '#ffffff', stroke: o.stroke || '#334155', sw: +o.sw || 1.6,
-          rx: +o.rx || 0, arrow: !!o.arrow,
-          text: o.text || '', fontSize: +o.fontSize || 18, weight: +o.weight || 400,
-          label: o.label || '',
-        }))
+        .filter((o) => o && ['asset', 'rect', 'ellipse', 'line', 'text', 'path', 'image'].includes(o.type))
+        .map((o) => {
+          const wv = +o.w, hv = +o.h;
+          return {
+            id: typeof o.id === 'string' ? o.id : newId(),
+            type: o.type, assetId: o.assetId,
+            x: +o.x || 0, y: +o.y || 0,
+            w: Number.isFinite(wv) ? wv : 40,
+            h: Number.isFinite(hv) ? hv : 40,
+            rot: +o.rot || 0,
+            fill: o.fill || '#ffffff', stroke: o.stroke || '#334155', sw: +o.sw || 1.6,
+            rx: +o.rx || 0, arrow: !!o.arrow,
+            text: o.text || '', fontSize: +o.fontSize || 18, weight: +o.weight || 400,
+            label: o.label || '', labelOff: !!o.labelOff,
+            dash: o.dash || '', cap: o.cap || '', join: o.join || '',
+            name: o.name || '', hidden: !!o.hidden,
+            d: o.d || '', _lx: +o._lx || 0, _ly: +o._ly || 0,
+            _ow: +o._ow || 0, _oh: +o._oh || 0,
+            src: o.src || '', op: o.op != null ? +o.op : 1,
+            flipX: !!o.flipX, flipY: !!o.flipY, gid: o.gid || '',
+          };
+        })
         .filter((o) => o.type !== 'asset' || ASSET_MAP[o.assetId]);
       state.sel.clear();
       state.unit = UNITS[d.unit] ? d.unit : 'm';
@@ -1562,11 +2189,19 @@ fileInput.addEventListener('change', () => {
    Commands (toolbar / props buttons)
    ============================================================ */
 function runCmd(cmd) {
+  hideCtxMenu();
   switch (cmd) {
     case 'undo': undo(); break;
     case 'redo': redo(); break;
     case 'png': exportPNG(); break;
+    case 'jpg': exportJPG(); break;
+    case 'copy': copySel(); break;
+    case 'paste': pasteClip(); break;
     case 'svg': exportSVG(); break;
+    case 'imgimport': importImageFile(); break;
+    case 'group': groupSel(); break;
+    case 'fliph': flipSel('h'); break;
+    case 'flipv': flipSel('v'); break;
     case 'save': saveJSON(); break;
     case 'open': openJSON(); break;
     case 'fit': fitView(); break;
@@ -1589,6 +2224,7 @@ function runCmd(cmd) {
     case 'closehelp': $('#helpModal').hidden = true; break;
     case 'dup': duplicateSel(); break;
     case 'del': deleteSel(); break;
+    case 'ungroup': explodeSel(); break;
     case 'front': case 'back': case 'fwd': case 'bwd': reorder(cmd); break;
     case 'center': centerOnPage(); break;
     default: break;
@@ -1652,7 +2288,7 @@ propsEl.addEventListener('input', (e) => {
     else if (k === 'bg') state.page.bg = t.value;
     else {
       const v = parseFloat(t.value);
-      if (!isNaN(v)) state.page[k] = clamp(u(unitToM(v)), 40, 2400);
+      if (!isNaN(v)) state.page[k] = clamp(u(unitToM(v)), 12, 2400);
     }
     renderScene(); renderStatus();
     return;
@@ -1673,11 +2309,20 @@ propsEl.addEventListener('input', (e) => {
   else if (prop === 'x2') { const v = num(); if (v != null) o.w = u(unitToM(v)) - o.x; }
   else if (prop === 'y2') { const v = num(); if (v != null) o.h = u(unitToM(v)) - o.y; }
   else if (prop === 'rot') { const v = num(); if (v != null) o.rot = clamp(v, -360, 360); }
+  else if (prop === 'op') { const v = num(); if (v != null) o.op = clamp(v / 100, 0.05, 1); }
+  else if (prop === 'dash') o.dash = t.value || '';
   else if (prop === 'fontSize') { const v = num(); if (v != null) { o.fontSize = clamp(v, 6, 120); reflowText(o); } }
   else if (prop === 'sw') { const v = num(); if (v != null) o.sw = clamp(v, 0.5, 30); }
   else if (prop === 'rx') { const v = num(); if (v != null) o.rx = clamp(v, 0, 100); }
   else if (prop === 'text') { o.text = t.value; reflowText(o); }
-  else if (prop === 'label') o.label = t.value;
+  else if (prop === 'label') {
+    /* empty = remove label text (hide default), not "back to default" */
+    const cur = o.labelOff ? '' : (o.label || assetDefaultLabel(o));
+    if (t.value !== cur) {
+      if (t.value === '') { o.label = ''; o.labelOff = true; }
+      else { o.label = t.value; o.labelOff = false; }
+    }
+  }
   else if (prop === 'fill') o.fill = t.value;
   else if (prop === 'stroke') o.stroke = t.value;
   else if (prop === 'bold') o.weight = t.checked ? 700 : 400;
@@ -1702,6 +2347,7 @@ window.addEventListener('keydown', (e) => {
   const inField = e.target.matches && e.target.matches('input,textarea,select');
 
   if (e.key === 'Escape') {
+    if (!$('#ctxMenu').hidden) { hideCtxMenu(); return; }
     if (!$('#helpModal').hidden) { $('#helpModal').hidden = true; return; }
     if (editing) { cancelInline(); return; }
     if (state.gesture) {
@@ -1729,6 +2375,7 @@ window.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'x') { e.preventDefault(); cutSel(); return; }
   if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClip(); return; }
   if (mod && e.key === '0') { e.preventDefault(); fitView(); return; }
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'g') { e.preventDefault(); explodeSel(); return; }
   if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); runCmd('grid'); return; }
 
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); return; }
@@ -1739,6 +2386,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'c' || e.key === 'C') return setTool('ellipse');
   if (e.key === 'l' || e.key === 'L') return setTool('line');
   if (e.key === 't' || e.key === 'T') return setTool('text');
+  if (e.key === 'm' || e.key === 'M') return setTool('measure');
   if (e.key === 'h' || e.key === 'H') return setTool('hand');
 
   if (!mod) {
@@ -1756,16 +2404,13 @@ window.addEventListener('keydown', (e) => {
 
   if (e.key.startsWith('Arrow') && state.sel.size) {
     e.preventDefault();
-    const step = e.shiftKey ? SNAP : 4;
-    const before = snap();
+    const step = e.shiftKey ? MAJOR : SNAP;   /* shift+arrow = 1 ft, arrow = 1 in */
     let dx = 0, dy = 0;
     if (e.key === 'ArrowLeft') dx = -step;
     if (e.key === 'ArrowRight') dx = step;
     if (e.key === 'ArrowUp') dy = -step;
     if (e.key === 'ArrowDown') dy = step;
-    [...state.sel].forEach((id) => { const o = byId(id); if (o) { o.x += dx; o.y += dy; } });
-    pushUndo(before);
-    renderAll();
+    nudgeSel(dx, dy);
   }
 });
 window.addEventListener('keyup', (e) => {
@@ -1809,10 +2454,35 @@ function setupResponsive() {
   });
 }
 
+/* ---------- touch nudge pad (phones: CAD-style fine move) ---------- */
+document.querySelectorAll('#nudgePad [data-nudge]').forEach((b) => {
+  b.addEventListener('click', () => {
+    const [dx, dy] = b.dataset.nudge.split(',').map(Number);
+    nudgeSel(dx * SNAP, dy * SNAP);      /* 1 in per tap */
+    b.blur();
+  });
+});
+
+/* close the context menu on any outside press */
+document.addEventListener('pointerdown', (e) => {
+  if (e.target && e.target.closest && !e.target.closest('#ctxMenu')) hideCtxMenu();
+}, true);
+
+/* viewport changes (rotation, URL-bar collapse, desktop resize) → cheap re-render */
+window.addEventListener('resize', () => { hideCtxMenu(); renderScene(); });
+window.addEventListener('orientationchange', () => setTimeout(() => renderScene(), 250));
+
 function init() {
   buildLibrary();
   bindLibrary();
   setupResponsive();
+
+  /* offline shell — installable PWA (http/https only; file:// skips) */
+  try {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  } catch (e) { /* no SW support */ }
 
   $('#btnUndo').addEventListener('click', undo);
   $('#btnRedo').addEventListener('click', redo);
