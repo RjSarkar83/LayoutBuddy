@@ -32,7 +32,8 @@ const state = {
   pan: { x: 0, y: 0 },
   grid: true,
   snap: true,
-  alignTo: 'sel',         // alignment target: sel = selection group · page = page edges
+  alignTo: 'sel',
+  elevTheme: {},         // alignment target: sel = selection group · page = page edges
   unit: 'in',              // display unit: in | m | ft | mm (default INCHES — internal stays px @40/m)
   marquee: null,
   gesture: null,
@@ -154,7 +155,7 @@ function objMarkup(o) {
   if (o.type === 'asset') {
     const a = ASSET_MAP[o.assetId];
     /* labelOff = user cleared the label → draw blank instead of the default text */
-    inner = a ? a.draw(o.w, o.h, o.labelOff ? ' ' : (o.label || '')) : '';
+    inner = a ? a.draw(o.w, o.h, o.labelOff ? ' ' : (o.label || ''), o) : '';
     hit = `<rect x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" fill="transparent" pointer-events="all"/>`;
   } else if (o.type === 'image') {
     inner = `<image href="${esc(o.src || '')}" x="0" y="0" width="${f(o.w)}" height="${f(o.h)}" preserveAspectRatio="none"/>`;
@@ -712,6 +713,19 @@ function renderProps() {
     }
   }
 
+  /* 🎨 elevation theme handle — selection me themed panel ho toh dikhao */
+  {
+    const themed = ids.map((id) => byId(id)).find((ob) => ob && ob.tgrp && ob.trole);
+    if (themed && typeof ELEV_THEMES !== 'undefined') {
+      const cur = (state.elevTheme && state.elevTheme[themed.tgrp]) || 'classic';
+      html += `<div class="p-head">🎨 Elevation Theme</div><div class="p-body"><div class="btnrow">`;
+      Object.keys(ELEV_THEMES).forEach((k) => {
+        const t = ELEV_THEMES[k];
+        html += `<button class="btn sq${k === cur ? ' active' : ''}" data-elevtheme="${k}" title="${esc(t.name)} — poora elevation theme" style="background:${t.primary[0]};border-color:${t.primary[1]};color:#fff">${k === cur ? '✓' : ''}</button>`;
+      });
+      html += `</div><p class="note">Ek click = poora elevation theme (front/side/plan nahi) / एक क्लिक = पूरा थीम</p></div>`;
+    }
+  }
   html += `</div><div class="p-head">Arrange</div><div class="p-body">
     <div class="btnrow">
       <button class="btn sq" data-cmd="back" title="Send to back">⏪</button>
@@ -769,6 +783,39 @@ function renderProps() {
   }
   html += `</div>`;
   propsEl.innerHTML = html;
+}
+
+/* ============================================================
+   Elevation theme handle — one click re-skins the WHOLE elevation
+   (front + side) via tgrp/trole tags from the template builder.
+   ============================================================ */
+function applyElevTheme(key, grp) {
+  const th = (typeof ELEV_THEMES !== 'undefined') && ELEV_THEMES[key];
+  if (!th) return;
+  if (!grp) {
+    for (const id of state.sel) {
+      const o = byId(id);
+      if (o && o.tgrp) { grp = o.tgrp; break; }
+    }
+  }
+  if (!grp) return toast('Elevation panel select karo / pehle panel chuno');
+  const before = snap();
+  let n = 0;
+  state.objects.forEach((o) => {
+    if (o.tgrp !== grp || !o.trole) return;
+    if (o.trole === 'themeName') { o.text = th.name; n++; return; }
+    const c = th[o.trole];
+    if (!c) return;
+    o.fill = c[0];
+    o.stroke = (o.type === 'text') ? c[0] : (c[1] || c[0]);
+    n++;
+  });
+  if (!n) return toast('No themed objects here');
+  state.elevTheme = state.elevTheme || {};
+  state.elevTheme[grp] = key;
+  pushUndo(before);
+  renderAll();
+  toast(`Theme: ${th.name} ✓`);
 }
 
 /* ============================================================
@@ -2202,7 +2249,7 @@ function initImageImport() {
 }
 initImageImport();
 function saveJSON() {
-  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, alignTo: state.alignTo, page: state.page, objects: state.objects };
+  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, alignTo: state.alignTo, elevTheme: state.elevTheme || {}, page: state.page, objects: state.objects };
   download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `layoutbuddy-${stamp()}.json`);
   toast('Project saved ✓');
 }
@@ -2249,6 +2296,7 @@ fileInput.addEventListener('change', () => {
       state.sel.clear();
       state.unit = UNITS[d.unit] ? d.unit : 'm';
       state.alignTo = d.alignTo === 'page' ? 'page' : 'sel';
+      state.elevTheme = (d.elevTheme && typeof d.elevTheme === 'object') ? d.elevTheme : {};
       const us = $('#unitSel');
       if (us) us.value = state.unit;
       bumpUid();
@@ -2328,6 +2376,13 @@ document.addEventListener('click', (e) => {
     state.alignTo = alignToBtn.dataset.alignto === 'page' ? 'page' : 'sel';
     alignToBtn.blur();
     renderProps();
+    return;
+  }
+
+  const thBtn = e.target.closest('[data-elevtheme]');
+  if (thBtn) {
+    applyElevTheme(thBtn.dataset.elevtheme);
+    thBtn.blur();
     return;
   }
 

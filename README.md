@@ -23,7 +23,7 @@ Design clean, beautiful 2D layouts straight in your browser: floor plans, retail
 | 📦 **Packaging & dielines** | Tuck-end carton dielines with fold/glue guides, mailer boxes, gift & pizza boxes, sleeves, pouches, sachets, paper bags, bottles, cans, cups, jars, tubes, mugs, meal boxes, labels, sticker sheets, books, tees… |
 | 🎬 **Mockup & Store Tour** | Design-window (Affinity-style), approved-artwork stamp, print & material roll, installed storefront, **sign board, ACP cladding, standee, arch gate, engraved nameplate** mockups — plus a ready **Store Tour: Design → Execution** pitch-board template (every mockup layer exploded into separate editable objects) and a standalone [`store-tour-deck.html`](store-tour-deck.html) presentation. |
 | 🗂 **Layers panel (minimal)** | Sirf **naam + 👁** — baki controls (▲▼ order, 🗑 delete) row ko **hover/select** karne pe. Double-click = rename. Canvas aur export dono me hidden chhup jata hai. |
-| 🚀 **40 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Recce / Site Survey**, **Steel Fabrication Drawing**, **Electrical Layout**, **Furniture Cut List**, **Sliding Gate Drawing**, **Flex Hoarding Mockup**, **Store Tour (Design→Execution)**, **Hospital — Ground / First / Second Floor (24×16 m each: OPD, wards, ICU, OT…)** + **Hospital Front Elevation (3 floors, ACP facade + sign board)**, **Hotel / School / Bank — Ground + First Floor (24×16 m each: rooms & lobby / classes & labs / vault & counters)**, **Hotel · School · Bank Front Elevations (ACP + sign boards)**, **branded shop fronts (Restaurant, Salon, Retail, Grocery)**, Blank. |
+| 🚀 **43 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Recce / Site Survey**, **Steel Fabrication Drawing**, **Electrical Layout**, **Furniture Cut List**, **Sliding Gate Drawing**, **Flex Hoarding Mockup**, **Store Tour (Design→Execution)**, **Hospital — Ground / First / Second Floor (24×16 m each: OPD, wards, ICU, OT…)** + **Hospital Front Elevation (3 floors, ACP facade + sign board)**, **Hotel / School / Bank — Ground + First Floor (24×16 m each: rooms & lobby / classes & labs / vault & counters)**, **Hotel · School · Bank Front Elevations (ACP + sign boards)**, **branded shop fronts (Restaurant, Salon, Retail, Grocery)**, **Brand Mobile Store — Floor Plan (12×8: demo tables, brand wall, billing + service)** + **Mobile Store Front Elevation** + **Front + Side Elevation (🎨 one-click colour theme)**, Blank. |
 | ✍️ **Edit text inline** | Double-click any text or sign label and type. Hindi, English — anything. **Khali karke Enter = text hatao** (default label gayab). |
 | ✂️ **Ungroup / Explode** | Sign board, storefront, mockup — kisi bhi item ko **Ctrl+Shift+G** (ya props me ✂️ Ungroup) se todo: har rect/line/text/path **alag layer** ban jata hai — text badlo, part delete karo, resize karo. Fixed-text item par double-click = seedha ungroup hint. |
 | 📐 **Real-world units** | Pick **m · ft · in · mm** from the top bar (default **in** — inch grid world) — every position, size, badge, dimension line and label switches instantly. Adaptive professional grid (**1 in / 1 ft** tiers + centre cross) with **snap = 1 in on every page** (drag · resize · shapes sab 1-in grid par) keeps layouts clean. Quick page presets: Shop / Store / Room / Front + **Flex 6×3 ft · Board 8×4 ft**. |
@@ -113,7 +113,7 @@ server {
 }
 ```
 
-Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = **poora open-source 2D layout software**: editor, 174 items, 40 templates, PNG/JPG/SVG/PDF/JSON exports — fully editable SVG output jo Illustrator / Inkscape / Affinity me khulta hai. MIT ✅
+Apache ho ya koi bhi static host — `index.html` root me rakhdo, bas. Ek zip = **poora open-source 2D layout software**: editor, 182 items, 43 templates, PNG/JPG/SVG/PDF/JSON exports — fully editable SVG output jo Illustrator / Inkscape / Affinity me khulta hai. MIT ✅
 
 ---
 
@@ -178,7 +178,7 @@ layoutbuddy/
 ├── css/
 │   └── style.css         # UI styles (incl. mobile/touch optimization)
 ├── js/
-│   ├── assets.js         # item library (174 SVG drawings) + 40 templates
+│   ├── assets.js         # item library (182 SVG drawings) + 43 templates
 │   └── app.js            # editor: canvas, tools, undo, export, touch UX
 ├── LICENSE               # MIT
 └── README.md
