@@ -77,6 +77,7 @@
     <button class="ibtn toggle active" id="btnRight" data-cmd="tright" title="Hide/show properties panel — more canvas / प्रॉपर्टीज़ पैनल">◨</button>
     <button class="ibtn toggle active" id="btnGrid" data-cmd="grid" title="Toggle grid (Ctrl+G)">▦</button>
     <button class="ibtn toggle active" id="btnSnap" data-cmd="snap" title="Toggle snap + smart guides">🧲</button>
+    <button class="ibtn" data-cmd="shortcuts" title="Keyboard shortcuts (?)">⌨</button>
     <button class="ibtn help" data-cmd="help" title="Help (?)">?</button>
   </div>
 </header>
@@ -121,6 +122,11 @@
         <button class="tpl" data-tpl="bank1">🏦 Bank Gr. floor</button>
         <button class="tpl" data-tpl="bank2">🏦 Bank 1st floor</button>
         <button class="tpl" data-tpl="mobile1">📱 Mobile store plan</button>
+        <button class="tpl" data-tpl="tailor">✂️ Tailor shop plan</button>
+        <button class="tpl" data-tpl="gym">🏋️ Gym layout</button>
+        <button class="tpl" data-tpl="godown">📦 Godown / warehouse</button>
+        <button class="tpl" data-tpl="coaching">📚 Coaching classes</button>
+        <button class="tpl" data-tpl="kitchen">🍳 Restaurant kitchen</button>
         <div class="tpl-sep">🏗️ Front Elevations</div>
         <button class="tpl" data-tpl="facade">🏬 Shop front</button>
         <button class="tpl" data-tpl="hosp4">🏥 Hospital front elevation</button>
@@ -133,6 +139,11 @@
         <button class="tpl" data-tpl="groceryfront">🛒 Grocery front</button>
         <button class="tpl" data-tpl="mobile2">📱 Mobile store front</button>
         <button class="tpl" data-tpl="mobile3">🎨 Mobile front+side</button>
+        <button class="tpl" data-tpl="gplus1">🏢 G+1 shop+home front</button>
+        <button class="tpl" data-tpl="kiosk">🛍️ Mall kiosk front</button>
+        <button class="tpl" data-tpl="clinicfront">🏥 Clinic front</button>
+        <button class="tpl" data-tpl="gplus2">🏬 G+2 shop+2 homes front</button>
+        <button class="tpl" data-tpl="gplus3">🏬 G+3 shop+3 homes front</button>
         <div class="tpl-sep">⬜ Start Fresh</div>
         <button class="tpl" data-tpl="blank">⬜ Blank page</button>
       
@@ -143,6 +154,7 @@
   </aside>
 
   <!-- ---------- CENTER: canvas ---------- -->
+  <div id="pageTabs" class="page-tabs" title="Pages — click switch, dblclick rename"></div>
   <section id="stage">
     <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
       <g id="world">
@@ -224,6 +236,83 @@
 <input type="file" id="fileInput" accept=".json,application/json" hidden>
 <input type="file" id="imgInput" accept="image/*" hidden>
 
+<div class="modal-backdrop" id="costModal" hidden>
+  <div class="modal">
+    <h3>💰 Cost Estimate / BOQ <span class="modal-sub">paint + flooring</span></h3>
+    <div class="cost-inputs">
+      <label>Wall height (ft) <input type="number" id="costWh" min="1" step="0.5" value="10"></label>
+      <label>Paint ₹/sqft <input type="number" id="costPaint" min="0" step="1" value="18"></label>
+      <label>Flooring ₹/sqft <input type="number" id="costFloor" min="0" step="1" value="45"></label>
+    </div>
+    <table class="tbl cost-tbl">
+      <thead><tr><th>Room</th><th>Area ft²</th><th>Wall ft</th><th>Paint ₹</th><th>Floor ₹</th></tr></thead>
+      <tbody id="costBody"></tbody>
+    </table>
+    <div class="cost-total" id="costTotal"></div>
+    <div class="modal-actions">
+      <button data-cmd="costcsv" class="btn primary">⬇ CSV</button>
+      <button data-cmd="closecost" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="histModal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-cmd="closehist" title="Close">×</button>
+    <h2>📜 Version History — last5 autosaves</h2>
+    <div id="histBody"></div>
+    <p class="note">Har800ms ke baad (change ke baad) purana snapshot save hota hai. Restore = wahi project wapas.</p>
+    <button class="btn primary wide" data-cmd="closehist">Band karo / Close</button>
+  </div>
+</div>
+
+<div id="shortcutsModal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-cmd="closeshortcuts" title="Close">×</button>
+    <h2>⌨ Keyboard Shortcuts</h2>
+    <div class="help-cols">
+      <div>
+        <h3>Edit / संपादन</h3>
+        <table>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Redo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplicate</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Select all</td></tr>
+          <tr><td><kbd>Del</kbd></td><td>Delete selection</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>Copy / Cut / Paste</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save project (.json)</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>Ungroup</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>G</kbd></td><td>Grid on/off</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<b>L/H/R/T/B/M</b></td><td>Align left/h centre/right/top/bottom/middle</td></tr>
+          <tr><td>Double-click text</td><td>Edit label inline</td></tr>
+        </table>
+      </div>
+      <div>
+        <h3>View + Tools / टूल</h3>
+        <table>
+          <tr><td><kbd>V</kbd> <kbd>R</kbd> <kbd>C</kbd> <kbd>L</kbd> <kbd>T</kbd></td><td>Select · Rect · Circle · Line · Text</td></tr>
+          <tr><td><kbd>M</kbd> <kbd>H</kbd></td><td>Measure tape · Hand (pan)</td></tr>
+          <tr><td><kbd>+</kbd> / <kbd>−</kbd></td><td>Zoom in / out</td></tr>
+          <tr><td><kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Fit page</td></tr>
+          <tr><td><kbd>Space</kbd>+drag</td><td>Pan canvas</td></tr>
+          <tr><td><kbd>←↑→↓</kbd></td><td>Nudge1 inch</td></tr>
+          <tr><td><kbd>Shift</kbd>+arrows</td><td>Nudge1 foot</td></tr>
+          <tr><td><kbd>Shift</kbd> while drawing</td><td>Straight lines / squares</td></tr>
+          <tr><td><kbd>?</kbd></td><td>This shortcuts panel</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close / cancel</td></tr>
+        </table>
+      </div>
+    </div>
+    <button class="btn primary wide" data-cmd="help">Full help / पूरी मदद खोलें</button>
+  </div>
+</div>
+
+<div id="restoreBar" hidden>
+  💾 <b>Previous session mila</b> — <span id="restoreCount">0</span> objects · <span class="rb-sub">tab band hua tha ya crash?</span>
+  <button class="btn rb-go" data-cmd="restore">Restore</button>
+  <button class="btn rb-later" data-cmd="dismissbar">Baad me</button>
+</div>
+
 <div id="helpModal" hidden>
   <div class="modal-card">
     <button class="modal-x" data-cmd="closehelp" title="Close">×</button>
@@ -256,12 +345,13 @@
           <li><b>अपनी इकाई में साइज़</b> — ऊपर से <b>m / ft / in / mm</b> चुनें; पोज़िशन, साइज़ और लेबल सब उसी में दिखेंगे।</li>
           <li><b>कोई भी टेक्स्ट बदलें</b> — टेक्स्ट/साइन पर <b>डबल-क्लिक</b>। फिक्स्ड टेक्स्ट हो तो <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> (<b>Ungroup</b>) — आइटम के पार्ट अलग हो जाएँगे, हर को अलग से बदलें/हटाएँ। लेयर पैनल में <b>🗑</b> से लेयर डिलीट।</li>
           <li><b>लोगो/फ़ोटो</b> — 🖼 Image से डिवाइस से PNG/JPG जोड़ें (ऑफ़लाइन, कोई अपलोड नहीं)। <b>🔗 Group</b> से 2+ चीज़ें एक यूनिट; <b>⇄ ⇅</b> फ़्लिप, <b>Opacity %</b> पारदर्शिता, <b>⇤⇥</b> बराबर गैप, <b>Stroke style</b> डैश्ड/डॉटेड, <b>⬇ JPG</b> / <b>⬇ PDF</b> एक्सपोर्ट।</li>
+          <li><b>🧮 रूम एरिया</b> — Structure से <b>Room / Area</b> जोड़ें, ड्रैग से साइज़; <b>sq ft</b> लाइव लेबल + राइट पैनल में एरिया; पेज प्रॉपर्टी में <b>📊 Area Report</b> = सब रूम का टोटल।</li>
         </ol>
       </div>
     </div>
 
     <h3>🏆 Why LayoutBuddy?</h3>
-    <p>CorelDRAW (₹50,000+/yr) · Adobe (₹32,000/yr) · Canva (templates only) jaisi power — <b>browser me, 100% free, offline, zero install</b>. Fabrication, signage, electrical, furniture, packaging, <b>3-floor hospital plan, hotel/school/bank ke floor + front aur branded shop fronts, mobile store plan + front + theme-switchable elevation</b> tak ke <b>43 ready templates</b> + <b>1-inch grid & snap</b> + cut / bend / weld / title-block jaise professional symbols. Aur <b>tap = size likho 📏</b> — koi tool nahi, koi course nahi.</p>
+    <p>CorelDRAW (₹50,000+/yr) · Adobe (₹32,000/yr) · Canva (templates only) jaisi power — <b>browser me, 100% free, offline, zero install</b>. Fabrication, signage, electrical, furniture, packaging, <b>3-floor hospital plan, hotel/school/bank ke floor + front aur branded shop fronts, mobile store plan + front + theme-switchable elevation</b> tak ke <b>53 ready templates</b> + <b>1-inch grid & snap</b> + cut / bend / weld / title-block jaise professional symbols. Aur <b>tap = size likho 📏</b> — koi tool nahi, koi course nahi.</p>
     <p class="hi">दुनिया के हर 2D काम के लिए — फ़ैब्रिकेशन, साइनेज, इंटीरियर, इलेक्ट्रिकल — बस ब्राउज़र खोलो, टेम्पलेट चुनो, टैप करो, साइज़ लिखवाओ!</p>
 
     <h3>⌨️ Shortcuts</h3>
@@ -292,6 +382,17 @@
     </table>
 
     <button class="btn primary wide" data-cmd="closehelp">Got it! 👍 / समझ गया!</button>
+  </div>
+</div>
+
+<div id="areaModal" hidden>
+  <div class="modal-card">
+    <button class="modal-x" data-cmd="closearea" title="Close">×</button>
+    <h2>🧮 Area Report — carpet area</h2>
+    <div id="areaBody"></div>
+    <button class="btn wide" data-cmd="reportpng">⬇ PNG me save — report image</button>
+    <button class="btn wide" data-cmd="reportpdf">⬇ PDF me save — print ready</button>
+    <button class="btn primary wide" data-cmd="closearea">Band karo / Close</button>
   </div>
 </div>
 

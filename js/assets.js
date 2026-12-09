@@ -6,6 +6,8 @@
 'use strict';
 
 const PPM = 40; // pixels per meter (1 m = 40 units on the page)
+/* px area → square feet (1 m² =10.7639104 ft²) — room labels + report */
+function sqftOf(wpx, hpx) { return (wpx / PPM) * (hpx / PPM) * 10.7639104; }
 
 /* ---------- tiny SVG helpers ---------- */
 const f = (n) => Math.round(n * 100) / 100;
@@ -167,7 +169,37 @@ const ASSETS = [
       return s;
     },
   },
+  {
+    /* live area label — drag to fit the room, sq ft auto */
+    id: 'room', name: 'Room / Area', cat: 'structure',
+    kw: 'room area carpet sqft square feet size rectangle kitna', w: 144, h: 120,
+    draw: (w, h, label) => {
+      const area = Math.round(sqftOf(w, h) * 10) / 10;
+      const name = label || 'Room';
+      const small = Math.max(7, Math.min(15, Math.min(w, h) * 0.13));
+      const big = Math.max(9, Math.min(24, Math.min(w, h) * 0.2));
+      const ftv = (px) => Math.round((px / PPM) * 3.280839895 * 10) / 10;
+      let s = R(0, 0, w, h, { f: '#eef2ff', s: '#6366f1', sw: 1.8, rx: Math.min(8, w * 0.06), dash: '9 7' });
+      s += lbl(w / 2, h / 2 - big * 1.05, name, small, '#4338ca');
+      s += lbl(w / 2, h / 2 - big * 0.15, area + ' sq ft', big, '#312e81');
+      s += lbl(w / 2, h / 2 + big * 0.7, ftv(w) + "' × " + ftv(h) + "'", small * 0.9, '#64748b');
+      return s;
+    },
+  },
 
+  {
+    id: 'lift', name: 'Lift / Elevator', cat: 'structure',
+    kw: 'lift elevator chalwan cabin shaft', w: 70, h: 70,
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#f1f5f9', s: INK, sw: 1.8, rx: 4 });
+      s += L(w / 2, h * 0.2, w / 2, h * 0.84, { s: INK, sw: 1.4 });
+      s += L(w * 0.1, h * 0.2, w * 0.9, h * 0.2, { s: MID, sw: 1.2 });
+      s += P('M' + f(w * 0.2) + ',' + f(h * 0.62) + ' L' + f(w * 0.3) + ',' + f(h * 0.46) + ' L' + f(w * 0.4) + ',' + f(h * 0.62) + ' Z', { f: '#6366f1', s: '#6366f1' });
+      s += P('M' + f(w * 0.6) + ',' + f(h * 0.46) + ' L' + f(w * 0.7) + ',' + f(h * 0.62) + ' L' + f(w * 0.8) + ',' + f(h * 0.46) + ' Z', { f: '#6366f1', s: '#6366f1' });
+      s += lbl(w / 2, h * 0.86, label || 'LIFT', Math.max(6, w * 0.14), MID);
+      return s;
+    },
+  },
   /* ---------------- Racks & shelves (plan) ---------------- */
   {
     id: 'gondola', name: 'Gondola Rack', cat: 'racks', kw: 'gondola rack shelf shelving रैक', w: 80, h: 32,
@@ -236,6 +268,24 @@ const ASSETS = [
     },
   },
 
+  {
+    id: 'shoerack', name: 'Shoe Rack', cat: 'racks',
+    kw: 'shoe rack juta paatra slippers storage', w: 80, h: 40,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: PAPER, s: INK, sw: 1.6 });
+      for (let i = 1; i < 3; i++) s += L(0, (h / 3) * i, w, (h / 3) * i, { s: MID, sw: 1.2 });
+      const pair = (cx, cy) => {
+        let p = '';
+        p += R(cx - 7, cy - 4, 6, 7, { f: '#e2e8f0', s: INK, sw: 1, rx: 2 });
+        p += R(cx + 1, cy - 4, 6, 7, { f: '#e2e8f0', s: INK, sw: 1, rx: 2 });
+        return p;
+      };
+      s += pair(w * 0.2, h * 0.17) + pair(w * 0.55, h * 0.17);
+      s += pair(w * 0.35, h * 0.5) + pair(w * 0.72, h * 0.5);
+      s += pair(w * 0.18, h * 0.83) + pair(w * 0.6, h * 0.83);
+      return s;
+    },
+  },
   /* ---------------- Counters ---------------- */
   {
     id: 'counter', name: 'Counter', cat: 'counters', kw: 'counter table desk काउंटर', w: 72, h: 24,
@@ -276,6 +326,20 @@ const ASSETS = [
     },
   },
 
+  {
+    id: 'qsrcounter', name: 'QSR Counter + Sink', cat: 'counters',
+    kw: 'counter sink service juice food court washing', w: 120, h: 50,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f8fafc', s: INK, sw: 1.6, rx: 3 });
+      s += L(0, h * 0.3, w, h * 0.3, { s: MID, sw: 1.2 });
+      const circ = (cx, cy, r) => P('M' + f(cx - r) + ',' + f(cy) + ' a' + f(r) + ',' + f(r) + ' 0 1,0 ' + f(2 * r) + ',0 a' + f(r) + ',' + f(r) + ' 0 1,0 ' + f(-2 * r) + ',0 Z', { f: '#e2e8f0', s: INK, sw: 1.2 });
+      s += circ(w * 0.25, h * 0.65, h * 0.22);
+      s += circ(w * 0.55, h * 0.65, h * 0.22);
+      s += R(w * 0.78, h * 0.45, w * 0.16, h * 0.4, { f: '#fef3c7', s: INK, sw: 1.2, rx: 2 });
+      s += lbl(w * 0.86, h * 0.18, 'POS', Math.max(6, h * 0.2), MID);
+      return s;
+    },
+  },
   /* ---------------- Islands & displays ---------------- */
   {
     id: 'island', name: 'Island Display', cat: 'islands', kw: 'island display table central', w: 80, h: 48,
@@ -316,6 +380,20 @@ const ASSETS = [
       Ci(w / 2, h / 2, Math.min(w, h) / 4, { f: '#e2e8f0', s: MID, sw: 1.2 }),
   },
 
+  {
+    id: 'cornerdisplay', name: 'Corner Display', cat: 'islands',
+    kw: 'corner display wedge shelved end cap nukkad', w: 100, h: 100,
+    draw: (w, h) => {
+      let s = '';
+      s += R(0, 0, w * 0.34, h, { f: '#f1f5f9', s: INK, sw: 1.6, rx: 3 });
+      s += R(0, h * 0.66, w, h * 0.34, { f: '#f1f5f9', s: INK, sw: 1.6, rx: 3 });
+      for (let i = 1; i < 3; i++) s += L(0, (h / 3) * i, w * 0.34, (h / 3) * i, { s: MID, sw: 1 });
+      for (let i = 1; i < 3; i++) s += L((w / 3) * i, h * 0.66, (w / 3) * i, h, { s: MID, sw: 1 });
+      s += R(w * 0.06, h * 0.08, w * 0.2, h * 0.16, { f: '#c7d2fe', s: '#6366f1', sw: 1, rx: 2 });
+      s += R(w * 0.42, h * 0.74, w * 0.2, h * 0.16, { f: '#fde68a', s: '#d97706', sw: 1, rx: 2 });
+      return s;
+    },
+  },
   /* ---------------- Facade & front (elevation) ---------------- */
   {
     id: 'storefront', name: 'Storefront', cat: 'facade', kw: 'shop front storefront glass elevation', w: 160, h: 120, view: 'elev',
@@ -451,6 +529,32 @@ const ASSETS = [
       Ci(w * 0.72, h * 0.28, 3, { f: '#fde68a', s: '#f59e0b', sw: 1 }),
   },
 
+  {
+    id: 'shopnumber', name: 'Property Number Plaque', cat: 'signage',
+    kw: 'property number plaque house shop address board number', w: 54, h: 40,
+    draw: (w, h, label) => {
+      let s = R(0, 0, w, h, { f: '#0f172a', s: '#0f172a', sw: 1.4, rx: 6 });
+      s += R(3, 3, w - 6, h - 6, { f: 'none', s: '#fbbf24', sw: 1.2, rx: 4 });
+      s += P('M' + f(w / 2) + ',' + f(h * 0.16) + ' L' + f(w * 0.78) + ',' + f(h * 0.38) + ' L' + f(w * 0.22) + ',' + f(h * 0.38) + ' Z', { f: 'none', s: '#fbbf24', sw: 1.4 });
+      s += lbl(w / 2, h * 0.46, label || '#12', Math.max(8, h * 0.3), '#fbbf24');
+      return s;
+    },
+  },
+  {
+    id: 'projectboard', name: 'Site Notice Board', cat: 'signage',
+    kw: 'site notice board project safety hoarding under construction', w: 90, h: 70,
+    draw: (w, h, label) => {
+      let s = '';
+      s += L(w * 0.2, h * 0.5, w * 0.2, h, { s: INK, sw: 2.4 });
+      s += L(w * 0.8, h * 0.5, w * 0.8, h, { s: INK, sw: 2.4 });
+      s += R(0, 0, w, h * 0.54, { f: '#fef9c3', s: INK, sw: 1.8, rx: 3 });
+      s += L(w * 0.08, h * 0.16, w * 0.92, h * 0.16, { s: '#b45309', sw: 2.2 });
+      s += L(w * 0.08, h * 0.3, w * 0.7, h * 0.3, { s: MID, sw: 1.4 });
+      s += L(w * 0.08, h * 0.42, w * 0.55, h * 0.42, { s: MID, sw: 1.4 });
+      if (label) s += lbl(w / 2, h * 0.58, label, Math.max(6, w * 0.1), INK, w * 0.95);
+      return s;
+    },
+  },
   /* ---------------- Decor & fixtures ---------------- */
   {
     id: 'plant', name: 'Plant', cat: 'decor', kw: 'plant paudha tree green pot', w: 22, h: 22,
@@ -521,6 +625,58 @@ const ASSETS = [
       L(5, h - 2, 14, 2, { s: '#93c5fd', sw: 1.4 }) + L(13, h - 2, 22, 2, { s: '#93c5fd', sw: 1.4 }),
   },
 
+  {
+    id: 'mandir', name: 'Mandir / Temple Unit', cat: 'decor',
+    kw: 'mandir temple puja god idol home shrine', w: 60, h: 56,
+    draw: (w, h) => {
+      let s = '';
+      s += R(w * 0.1, h * 0.42, w * 0.8, h * 0.56, { f: '#fef3c7', s: '#b45309', sw: 1.8, rx: 3 });
+      s += R(w * 0.04, h * 0.9, w * 0.92, h * 0.1, { f: '#d97706', s: '#92400e', sw: 1.4, rx: 2 });
+      s += P('M' + f(w * 0.14) + ',' + f(h * 0.44) + ' Q' + f(w * 0.5) + ',' + f(-h * 0.1) + ' ' + f(w * 0.86) + ',' + f(h * 0.44) + ' Z', { f: '#fde68a', s: '#b45309', sw: 1.8 });
+      s += L(w * 0.5, h * 0.06, w * 0.5, -h * 0.1, { s: '#b45309', sw: 1.4 });
+      s += P('M' + f(w * 0.5) + ',' + f(-h * 0.1) + ' L' + f(w * 0.68) + ',' + f(-h * 0.04) + ' L' + f(w * 0.5) + ',' + f(h * 0.02) + ' Z', { f: '#f59e0b', s: '#b45309' });
+      s += R(w * 0.38, h * 0.58, w * 0.24, h * 0.24, { f: '#fff7ed', s: '#92400e', sw: 1.4, rx: 8 });
+      return s;
+    },
+  },
+  {
+    id: 'cooler', name: 'Air Cooler', cat: 'decor',
+    kw: 'air cooler desert water cooler pankha summer', w: 56, h: 46,
+    draw: (w, h) => {
+      let s = R(0, h * 0.08, w, h * 0.84, { f: '#e0f2fe', s: INK, sw: 1.7, rx: 4 });
+      for (let i = 1; i <= 4; i++) s += L(w * 0.1, h * (0.08 + i * 0.15), w * 0.9, h * (0.08 + i * 0.15), { s: '#0284c7', sw: 1.3 });
+      s += R(w * 0.06, h * 0.86, w * 0.2, h * 0.12, { f: '#334155', s: INK, sw: 1, rx: 3 });
+      s += R(w * 0.74, h * 0.86, w * 0.2, h * 0.12, { f: '#334155', s: INK, sw: 1, rx: 3 });
+      s += R(w * 0.38, h * 0.12, w * 0.24, h * 0.1, { f: '#bae6fd', s: '#0284c7', sw: 1, rx: 2 });
+      return s;
+    },
+  },
+  {
+    id: 'dustbin', name: 'Dustbin', cat: 'decor',
+    kw: 'dustbin trash kachra bin waste', w: 26, h: 30,
+    draw: (w, h) => {
+      let s = P('M' + f(w * 0.16) + ',' + f(h * 0.24) + ' L' + f(w * 0.84) + ',' + f(h * 0.24) + ' L' + f(w * 0.72) + ',' + f(h * 0.96) + ' L' + f(w * 0.28) + ',' + f(h * 0.96) + ' Z', { f: '#f1f5f9', s: INK, sw: 1.6 });
+      s += R(w * 0.08, h * 0.08, w * 0.84, h * 0.14, { f: '#64748b', s: INK, sw: 1.4, rx: 3 });
+      s += L(w * 0.36, h * 0.08, w * 0.36, h * 0.0, { s: INK, sw: 1.6 });
+      s += L(w * 0.44, h * 0.4, w * 0.44, h * 0.84, { s: MID, sw: 1 });
+      s += L(w * 0.56, h * 0.4, w * 0.56, h * 0.84, { s: MID, sw: 1 });
+      return s;
+    },
+  },
+  {
+    id: 'waterpurifier', name: 'Water Purifier (RO)', cat: 'decor',
+    kw: 'water purifier ro aquaguard drinking dispenser', w: 32, h: 46,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h * 0.7, { f: '#f8fafc', s: INK, sw: 1.7, rx: 4 });
+      s += R(w * 0.14, h * 0.1, w * 0.72, h * 0.26, { f: '#dbeafe', s: '#2563eb', sw: 1.3, rx: 3 });
+      s += L(w * 0.3, h * 0.7, w * 0.3, h * 0.84, { s: INK, sw: 2 });
+      s += L(w * 0.7, h * 0.7, w * 0.7, h * 0.84, { s: INK, sw: 2 });
+      s += R(w * 0.2, h * 0.84, w * 0.2, h * 0.1, { f: '#2563eb', s: '#1d4ed8', sw: 1, rx: 2 });
+      s += R(w * 0.6, h * 0.84, w * 0.2, h * 0.1, { f: '#dc2626', s: '#b91c1c', sw: 1, rx: 2 });
+      s += lbl(w / 2, h * 0.5, 'RO', Math.max(6, w * 0.3), '#2563eb');
+      return s;
+    },
+  },
   /* ---------------- Furniture ---------------- */
   {
     id: 'desk', name: 'Office Desk', cat: 'furniture', kw: 'office desk table workstation computer', w: 70, h: 36,
@@ -579,6 +735,31 @@ const ASSETS = [
       Ci(w / 2, 8, 2.5, { f: '#cbd5e1', s: MID, sw: 1.2 }),
   },
 
+  {
+    id: 'chair', name: 'Chair (plain)', cat: 'furniture',
+    kw: 'chair kursi simple seat classroom dining', w: 40, h: 44,
+    draw: (w, h) => {
+      let s = R(w * 0.14, h * 0.34, w * 0.72, h * 0.5, { f: '#e2e8f0', s: INK, sw: 1.6, rx: 4 });
+      s += R(w * 0.14, h * 0.04, w * 0.72, h * 0.3, { f: '#cbd5e1', s: INK, sw: 1.6, rx: 4 });
+      s += L(w * 0.2, h * 0.84, w * 0.2, h, { s: INK, sw: 2 });
+      s += L(w * 0.8, h * 0.84, w * 0.8, h, { s: INK, sw: 2 });
+      return s;
+    },
+  },
+  {
+    id: 'studytbl', name: 'Study Table', cat: 'furniture',
+    kw: 'study table desk homework books children', w: 100, h: 52,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h * 0.5, { f: '#fde68a', s: INK, sw: 1.7, rx: 3 });
+      s += R(w * 0.6, h * 0.5, w * 0.34, h * 0.42, { f: '#fbbf24', s: INK, sw: 1.5, rx: 2 });
+      s += L(w * 0.62, h * 0.71, w * 0.92, h * 0.71, { s: '#92400e', sw: 1.2 });
+      s += L(w * 0.06, h * 0.5, w * 0.06, h, { s: INK, sw: 2.4 });
+      s += L(w * 0.5, h * 0.5, w * 0.5, h, { s: INK, sw: 2.4 });
+      s += R(w * 0.1, h * 0.06, w * 0.26, h * 0.34, { f: '#dbeafe', s: '#2563eb', sw: 1.3, rx: 2 });
+      s += L(w * 0.23, h * 0.06, w * 0.23, h * 0.4, { s: '#2563eb', sw: 1.1 });
+      return s;
+    },
+  },
   /* ---------------- Advertising & branding ---------------- */
   {
     id: 'billboard', name: 'Hoarding / Billboard', cat: 'ads', kw: 'billboard hoarding advertising outdoor board', w: 160, h: 110, view: 'elev',
@@ -1244,6 +1425,33 @@ const ASSETS = [
     },
   },
 
+  {
+    id: 'hatch', name: 'Hatch Fill', cat: 'fab',
+    kw: 'hatch section cut pattern diagonal poona', w: 80, h: 60,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: PAPER, s: INK, sw: 1.6 });
+      for (let x0 = -h; x0 < w; x0 += 9) {
+        const sx = Math.max(x0, 0), sy = h - (sx - x0);
+        const ex = Math.min(x0 + h, w), ey = h - (ex - x0);
+        if (ex > sx + 0.5) s += L(sx, sy, ex, ey, { s: SOFT, sw: 1 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'tray', name: 'Serving Tray / Thali', cat: 'pack',
+    kw: 'tray thali plate steel serving food round', w: 70, h: 50,
+    draw: (w, h) => {
+      let s = R(0, 0, w, h, { f: '#f8fafc', s: INK, sw: 1.7, rx: 8 });
+      s += R(4, 4, w - 8, h - 8, { f: 'none', s: SOFT, sw: 1.1, rx: 6 });
+      const circ = (cx, cy, r) => P('M' + f(cx - r) + ',' + f(cy) + ' a' + f(r) + ',' + f(r) + ' 0 1,0 ' + f(2 * r) + ',0 a' + f(r) + ',' + f(r) + ' 0 1,0 ' + f(-2 * r) + ',0 Z', { f: '#e2e8f0', s: MID, sw: 1.1 });
+      s += circ(w * 0.3, h * 0.5, h * 0.24);
+      s += circ(w * 0.58, h * 0.34, h * 0.14);
+      s += circ(w * 0.58, h * 0.68, h * 0.14);
+      s += circ(w * 0.82, h * 0.5, h * 0.14);
+      return s;
+    },
+  },
   /* ---------------- Mockup & Tour (design → execution pitch) ---------------- */
   {
     id: 'designwindow', name: 'Design Window (Affinity)', cat: 'mockup',
@@ -1654,6 +1862,43 @@ const ASSETS = [
     },
   },
 
+  {
+    id: 'paintbucket', name: 'Paint Bucket', cat: 'construction',
+    kw: 'paint bucket tin colour distemper', w: 36, h: 42,
+    draw: (w, h) => {
+      let s = P('M' + f(w * 0.14) + ',' + f(h * 0.26) + ' L' + f(w * 0.86) + ',' + f(h * 0.26) + ' L' + f(w * 0.76) + ',' + f(h * 0.96) + ' L' + f(w * 0.24) + ',' + f(h * 0.96) + ' Z', { f: '#f1f5f9', s: INK, sw: 1.7 });
+      s += R(w * 0.08, h * 0.14, w * 0.84, h * 0.14, { f: '#64748b', s: INK, sw: 1.4, rx: 2 });
+      s += P('M' + f(w * 0.2) + ',' + f(h * 0.16) + ' Q' + f(w * 0.5) + ',' + f(-h * 0.08) + ' ' + f(w * 0.8) + ',' + f(h * 0.16), { f: 'none', s: INK, sw: 1.5 });
+      s += R(w * 0.26, h * 0.44, w * 0.48, h * 0.2, { f: '#6366f1', s: '#4338ca', sw: 1.2, rx: 2 });
+      return s;
+    },
+  },
+  {
+    id: 'tilepile', name: 'Tile Stack', cat: 'construction',
+    kw: 'tile stack pile ceramic flooring vat', w: 60, h: 30,
+    draw: (w, h) => {
+      let s = '';
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        const y = h - (i + 1) * (h / n) + 1;
+        s += R(i * 2, y, w - i * 4, h / n - 2, { f: i % 2 ? '#f1f5f9' : '#e2e8f0', s: INK, sw: 1.3, rx: 1 });
+      }
+      return s;
+    },
+  },
+  {
+    id: 'wirespool', name: 'Wire Spool', cat: 'construction',
+    kw: 'wire spool cable copper reel current', w: 50, h: 50,
+    draw: (w, h) => {
+      const cx = w / 2, cy = h / 2, R1 = Math.min(w, h) * 0.44;
+      const circ = (r, fill, st, sw) => P('M' + f(cx - r) + ',' + f(cy) + ' a' + f(r) + ',' + f(r) + ' 0 1,0 ' + f(2 * r) + ',0 a' + f(r) + ',' + f(r) + ' 0 1,0 ' + f(-2 * r) + ',0 Z', { f: fill, s: st, sw });
+      let s = circ(R1, '#334155', '#0f172a', 1.6);
+      s += circ(R1 * 0.62, '#f59e0b', '#b45309', 1.4);
+      s += circ(R1 * 0.24, '#f1f5f9', INK, 1.4);
+      s += L(cx + R1 * 0.9, cy + R1 * 0.4, w, h * 0.92, { s: '#b45309', sw: 2.2 });
+      return s;
+    },
+  },
   /* ---------------- Mobile & Electronics Store ---------------- */
   {
     id: 'phonedisplay', name: 'Phone Display Stand', cat: 'mobile', kw: 'phone mobile display stand smartphone', w: 34, h: 48, view: 'elev',
@@ -4423,6 +4668,371 @@ function buildTemplate(kind) {
   }
 
 
+  if (kind === 'tailor') {
+    const page = { w: U(8), h: U(6), bg: '#ffffff' };
+    const objects = [
+      Ac('wall', 4, 0.1, 8, 0.2, 0),
+      Ac('wall', 0.1, 3, 6, 0.2, 90),
+      Ac('wall', 7.9, 3, 6, 0.2, 90),
+      Ac('wall', 1.7, 5.9, 3.4, 0.2, 0),
+      Ac('wall', 6.3, 5.9, 3.4, 0.2, 0),
+      A('opening', 3.4, 5.8, 1.2, 0.2),
+      A('window', 0.6, 5.7, 1.8, 0.3),
+      A('window', 6.2, 5.7, 1.6, 0.3),
+      /* cutting table centre */
+      Box(2.6, 1.7, 2.8, 1.4, '#fef3c7', '#b45309', 4),
+      Tx('CUTTING TABLE', 3.0, 2.25, 10, { fill: '#92400e', stroke: '#92400e', weight: 700 }),
+      /* sewing stations */
+      Box(0.5, 0.6, 1.3, 0.7, '#e0f2fe', '#0369a1', 3),
+      Tx('MACHINE', 0.7, 0.85, 8, { fill: '#0369a1', stroke: '#0369a1' }),
+      Box(0.5, 3.3, 1.3, 0.7, '#e0f2fe', '#0369a1', 3),
+      Tx('MACHINE', 0.7, 3.55, 8, { fill: '#0369a1', stroke: '#0369a1' }),
+      Box(6.2, 3.9, 1.3, 0.7, '#e0f2fe', '#0369a1', 3),
+      Tx('MACHINE', 6.4, 4.15, 8, { fill: '#0369a1', stroke: '#0369a1' }),
+      /* fabric + utility */
+      Ac('wallshelf', 4.4, 0.5, 3.0, 0.5, 0),
+      A('shelfunit', 6.4, 0.5, 1.4, 0.9),
+      A('wardrobe', 0.5, 4.5, 1.1, 1.1),
+      /* billing + display */
+      A('lcounter', 4.9, 4.5, 1.6, 1.4),
+      Tx('BILLING', 5.0, 4.25, 9, { fill: '#4338ca', stroke: '#4338ca' }),
+      A('mannequin', 7.3, 5.0, 0.5, 0.5),
+      A('mirror', 2.1, 4.6, 0.9, 1.2),
+      A('plant', 7.4, 5.4, 0.4, 0.4),
+      Tx('TAILOR SHOP', 2.4, 4.4, 11, { fill: '#6366f1', stroke: '#6366f1', weight: 700 }),
+      Tx('ENTRANCE', 3.3, 5.5, 9, { fill: MID, stroke: MID }),
+      Tx('8 × 6 m', 0.6, 1.6, 10, { fill: '#6366f1', stroke: '#6366f1' }),
+    ];
+    return { page, objects, name: 'Tailor Shop — 8 × 6 m' };
+  }
+
+  if (kind === 'gym') {
+    const page = { w: U(10), h: U(7), bg: '#ffffff' };
+    const objects = [
+      Ac('wall', 5, 0.1, 10, 0.2, 0),
+      Ac('wall', 0.1, 3.5, 7, 0.2, 90),
+      Ac('wall', 9.9, 3.5, 7, 0.2, 90),
+      Ac('wall', 2.0, 6.9, 4.0, 0.2, 0),
+      Ac('wall', 8.0, 6.9, 4.0, 0.2, 0),
+      A('opening', 4.4, 6.8, 1.2, 0.2),
+      A('window', 7.0, 6.7, 2.0, 0.3),
+      /* cardio */
+      Box(6.4, 0.6, 1.0, 1.9, '#e0f2fe', '#0369a1', 3),
+      Box(7.6, 0.6, 1.0, 1.9, '#e0f2fe', '#0369a1', 3),
+      Box(8.8, 0.6, 1.0, 1.9, '#e0f2fe', '#0369a1', 3),
+      Tx('CARDIO', 7.2, 2.7, 10, { fill: '#0369a1', stroke: '#0369a1', weight: 700 }),
+      /* free weights */
+      A('bench', 0.6, 0.7, 1.6, 0.7),
+      A('bench', 0.6, 2.0, 1.6, 0.7),
+      Box(2.7, 0.7, 1.5, 1.0, '#fee2e2', '#b91c1c', 3),
+      Tx('FREE WEIGHTS', 0.7, 3.1, 9, { fill: '#b91c1c', stroke: '#b91c1c', weight: 700 }),
+      /* mirror + yoga + lockers */
+      A('mirror', 0.4, 4.3, 0.3, 2.2),
+      Box(4.4, 4.3, 2.4, 1.9, '#dcfce7', '#15803d', 4),
+      Tx('YOGA / STRETCH', 4.5, 5.15, 9, { fill: '#15803d', stroke: '#15803d' }),
+      A('wardrobe', 8.7, 4.3, 1.0, 1.7),
+      A('wardrobe', 7.5, 4.3, 1.0, 1.7),
+      Tx('LOCKERS', 7.6, 6.15, 9, { fill: MID, stroke: MID }),
+      /* reception */
+      A('lcounter', 0.6, 5.1, 1.6, 1.5),
+      Tx('RECEPTION', 0.7, 4.85, 9, { fill: '#4338ca', stroke: '#4338ca' }),
+      A('ceilinglight', 3.4, 1.4, 0.5, 0.5),
+      A('ceilinglight', 5.6, 3.2, 0.5, 0.5),
+      A('plant', 9.4, 6.3, 0.4, 0.4),
+      Tx('GYM & FITNESS — 10 × 7 m', 3.2, 3.7, 11, { fill: '#6366f1', stroke: '#6366f1', weight: 700 }),
+      Tx('ENTRANCE', 4.3, 6.5, 9, { fill: MID, stroke: MID }),
+    ];
+    return { page, objects, name: 'Gym Layout — 10 × 7 m' };
+  }
+
+  if (kind === 'godown') {
+    const page = { w: U(12), h: U(8), bg: '#ffffff' };
+    const objects = [
+      Ac('wall', 6, 0.1, 12, 0.2, 0),
+      Ac('wall', 0.1, 4, 8, 0.2, 90),
+      Ac('wall', 11.9, 4, 8, 0.2, 90),
+      Ac('wall', 1.5, 7.9, 3.0, 0.2, 0),
+      Ac('wall', 9.0, 7.9, 6.0, 0.2, 0),
+      A('shutter', 3.1, 7.68, 2.8, 0.4),
+      A('window', 7.2, 7.7, 2.2, 0.3),
+      /* racking rows */
+      A('shelfunit', 1.0, 0.6, 3.0, 0.8),
+      A('shelfunit', 5.0, 0.6, 3.0, 0.8),
+      A('shelfunit', 9.0, 0.6, 2.2, 0.8),
+      A('shelfunit', 1.0, 2.4, 3.0, 0.8),
+      A('shelfunit', 5.0, 2.4, 3.0, 0.8),
+      A('shelfunit', 9.0, 2.4, 2.2, 0.8),
+      A('shelfunit', 1.0, 4.2, 3.0, 0.8),
+      A('shelfunit', 5.0, 4.2, 3.0, 0.8),
+      Tx('RACK ROW A', 1.4, 1.7, 9, { fill: MID, stroke: MID }),
+      Tx('RACK ROW B', 1.4, 3.5, 9, { fill: MID, stroke: MID }),
+      Tx('RACK ROW C', 1.4, 5.3, 9, { fill: MID, stroke: MID }),
+      /* pillars + lane */
+      A('pillar', 4.2, 5.8, 0.4, 0.4),
+      A('pillar', 8.2, 5.8, 0.4, 0.4),
+      Tx('LOADING LANE', 3.3, 6.9, 9, { fill: '#b45309', stroke: '#b45309', weight: 700 }),
+      /* office cabin */
+      Box(8.6, 5.4, 3.0, 2.2, '#f8fafc', '#334155', 2),
+      Tx('OFFICE', 9.5, 5.7, 10, { weight: 700 }),
+      A('desk', 9.0, 6.3, 1.2, 0.7),
+      A('chair', 10.5, 6.3, 0.5, 0.5),
+      A('ladder', 7.0, 5.0, 1.3, 0.5),
+      A('dustbin', 0.5, 7.3, 0.3, 0.3),
+      Tx('GODOWN — 12 × 8 m', 0.5, 6.4, 11, { fill: '#6366f1', stroke: '#6366f1', weight: 700 }),
+    ];
+    return { page, objects, name: 'Godown / Warehouse — 12 × 8 m' };
+  }
+
+  if (kind === 'coaching') {
+    const page = { w: U(10), h: U(7), bg: '#ffffff' };
+    const objects = [
+      Ac('wall', 5, 0.1, 10, 0.2, 0),
+      Ac('wall', 0.1, 3.5, 7, 0.2, 90),
+      Ac('wall', 9.9, 3.5, 7, 0.2, 90),
+      Ac('wall', 2.0, 6.9, 4.0, 0.2, 0),
+      Ac('wall', 8.0, 6.9, 4.0, 0.2, 0),
+      A('opening', 4.4, 6.8, 1.2, 0.2),
+      A('window', 0.5, 6.7, 2.0, 0.3),
+      A('window', 7.2, 6.7, 1.8, 0.3),
+      /* board + teacher */
+      Box(3.2, 0.35, 3.6, 0.32, '#f1f5f9', '#334155', 2),
+      Tx('WHITEBOARD', 4.1, 0.05, 9, { fill: MID, stroke: MID }),
+      A('desk', 4.3, 1.3, 1.4, 0.7),
+      A('chair', 4.7, 2.1, 0.5, 0.5),
+      Tx('TEACHER', 4.35, 1.0, 8, { fill: '#4338ca', stroke: '#4338ca' }),
+      A('projectboard', 8.9, 0.5, 0.9, 0.9),
+      Tx('NOTICE', 8.9, 1.45, 8, { fill: MID, stroke: MID }),
+    ];
+    /*3 cols ×4 rows of desk+chair */
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 3; c++) {
+        const x = 1.1 + c * 2.7, y = 3.0 + r * 0.95;
+        objects.push(A('desk', x, y, 1.3, 0.55));
+        objects.push(A('chair', x + 0.42, y + 0.6, 0.45, 0.45));
+      }
+    }
+    objects.push(A('ceilinglight', 2.6, 4.4, 0.5, 0.5));
+    objects.push(A('ceilinglight', 6.6, 4.4, 0.5, 0.5));
+    objects.push(A('plant', 0.5, 6.3, 0.4, 0.4));
+    objects.push(Tx('CLASSROOM — COACHING', 0.5, 2.4, 11, { fill: '#6366f1', stroke: '#6366f1', weight: 700 }));
+    objects.push(Tx('ENTRANCE', 4.3, 6.5, 9, { fill: MID, stroke: MID }));
+    return { page, objects, name: 'Coaching Classes — 10 × 7 m' };
+  }
+
+  if (kind === 'kitchen') {
+    const page = { w: U(8), h: U(6), bg: '#ffffff' };
+    const objects = [
+      Ac('wall', 4, 0.1, 8, 0.2, 0),
+      Ac('wall', 0.1, 3, 6, 0.2, 90),
+      Ac('wall', 7.9, 3, 6, 0.2, 90),
+      Ac('wall', 2.6, 5.9, 4.0, 0.2, 0),
+      Ac('wall', 7.0, 5.9, 1.8, 0.2, 0),
+      A('opening', 4.4, 5.8, 1.2, 0.2),
+      A('window', 0.6, 5.7, 1.8, 0.3),
+      /* counter runs */
+      A('lcounter', 0.5, 0.5, 2.4, 0.7),
+      A('lcounter', 3.2, 0.5, 2.4, 0.7),
+      A('washbasin', 6.0, 0.55, 0.8, 0.65),
+      A('washbasin', 6.95, 0.55, 0.8, 0.65),
+      Tx('SINK', 6.3, 1.3, 8, { fill: MID, stroke: MID }),
+      /* cooking + cold */
+      Box(4.5, 4.6, 1.7, 1.1, '#fee2e2', '#b91c1c', 3),
+      Tx('COOKING RANGE', 4.4, 5.8, 8, { fill: '#b91c1c', stroke: '#b91c1c' }),
+      A('refrigerator', 7.15, 4.5, 0.9, 1.4),
+      Tx('FRIDGE', 7.1, 4.25, 8, { fill: '#0369a1', stroke: '#0369a1' }),
+      /* prep + service */
+      Box(2.2, 2.5, 2.3, 1.2, '#f8fafc', '#334155', 3),
+      Tx('PREP TABLE', 2.4, 3.0, 9, { weight: 700 }),
+      A('counter', 0.5, 4.6, 2.7, 0.8),
+      Tx('SERVICE COUNTER', 0.5, 4.3, 8, { fill: '#b45309', stroke: '#b45309', weight: 700 }),
+      Ac('wallshelf', 2.4, 5.6, 2.4, 0.5, 0),
+      A('dustbin', 7.4, 5.5, 0.3, 0.3),
+      Tx('KITCHEN — 8 × 6 m', 5.4, 2.6, 11, { fill: '#6366f1', stroke: '#6366f1', weight: 700 }),
+      Tx('ENTRANCE', 4.3, 5.5, 9, { fill: MID, stroke: MID }),
+    ];
+    return { page, objects, name: 'Restaurant Kitchen — 8 × 6 m' };
+  }
+
+  /* ---- G+1: shop below + residence above (custom front) ---- */
+  if (kind === 'gplus1') {
+    const wm = 9, hm = 7.4;
+    const page = { w: U(wm), h: U(hm + 2.6), bg: '#ffffff' };
+    const bx = 1.0, bw = wm - 2, top = 1.6, ground = top + hm;
+    const gTop = ground - 3.6;                 /* shop zone top */
+    const objects = [
+      { id: id(), type: 'line', x: U(bx - 0.7), y: U(ground), w: U(bw + 1.4), h: 0, rot: 0, stroke: '#0f172a', fill: 'none', sw: 4 },
+      Object.assign(Box(bx, top, bw, hm, '#f8fafc', '#334155', 2), { tgrp: 'front', trole: 'wall' }),
+      /* parapet + coping */
+      Box(bx - 0.25, top - 0.55, bw + 0.5, 0.55, '#e2e8f0', '#94a3b8', 2),
+      Box(bx - 0.25, top - 0.68, bw + 0.5, 0.16, '#cbd5e1', '#94a3b8', 2),
+      /* floor band between shop + residence */
+      Box(bx, gTop, bw, 0.3, '#e2e8f0', '#94a3b8'),
+      /* residence windows */
+      A('window', bx + 1.0, top + 1.1, 1.7, 1.6, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw / 2 - 0.85, top + 1.1, 1.7, 1.6, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw - 2.7, top + 1.1, 1.7, 1.6, { tgrp: 'front', trole: 'glass' }),
+      /* balcony over shop entrance */
+      Box(bx + bw / 2 - 1.4, gTop - 0.9, 2.8, 0.18, '#e2e8f0', '#94a3b8'),
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 1.4), y: U(gTop - 1.7), w: U(2.8), h: 0, rot: 0, stroke: '#64748b', fill: 'none', sw: 2.4 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 1.4), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 2 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 + 1.4), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 2 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 0.7), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      { id: id(), type: 'line', x: U(bx + bw / 2), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 + 0.7), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      /* shop front: shutter + glazing + entrance */
+      A('shutter', bx + 0.35, gTop + 1.0, 2.1, 2.4, { tgrp: 'front', trole: 'accent' }),
+      A('glazing', bx + bw - 3.0, gTop + 1.0, 2.65, 2.4, { tgrp: 'front', trole: 'glass' }),
+      A('entrance', bx + bw / 2 - 0.95, gTop + 0.7, 1.9, 2.7, { tgrp: 'front', trole: 'accent' }),
+      A('canopy', bx + bw / 2 - 1.3, gTop + 0.4, 2.6, 0.42, { tgrp: 'front', trole: 'primary' }),
+      A('fascia', bx - 0.3, gTop - 0.75, bw + 0.6, 0.8, { label: 'SHOPS + RESIDENCE', tgrp: 'front', trole: 'primary' }),
+      A('signboard', bx + 0.4, top + 3.6, 2.4, 0.8, { label: 'G+1' }),
+      A('dimension', bx, ground + 0.15, bw, 0.42),
+      A('plant', 0.3, ground - 0.6, 0.5, 0.5),
+      A('plant', wm - 0.8, ground - 0.6, 0.5, 0.5),
+      Tx('SHOP + RESIDENCE — G+1 FRONT', 1.0, ground + 0.95, 13, { weight: 800, fill: '#1d4ed8' }),
+      Tx('9 m front · shop below, home above · theme switchable', 1.0, ground + 1.3, 8, { fill: MID }),
+    ];
+    return { page, objects, name: 'G+1 Shop + Residence — Front' };
+  }
+
+  /* ---- mall kiosk front ---- */
+  if (kind === 'kiosk') {
+    const wm = 6, hm = 3.2;
+    const page = { w: U(wm), h: U(hm + 2.4), bg: '#ffffff' };
+    const bx = 0.8, bw = wm - 1.6, top = 1.7, ground = top + hm;
+    const objects = [
+      { id: id(), type: 'line', x: U(bx - 0.6), y: U(ground), w: U(bw + 1.2), h: 0, rot: 0, stroke: '#0f172a', fill: 'none', sw: 4 },
+      Object.assign(Box(bx, top, bw, hm, '#f8fafc', '#334155', 2), { tgrp: 'front', trole: 'wall' }),
+      /* side ACP panels */
+      A('acpcladding', bx + 0.1, top + 0.1, 0.55, hm - 0.2, { tgrp: 'front', trole: 'accent' }),
+      A('acpcladding', bx + bw - 0.65, top + 0.1, 0.55, hm - 0.2, { tgrp: 'front', trole: 'accent' }),
+      /* fascia + sign */
+      A('fascia', bx - 0.2, top - 0.7, bw + 0.4, 0.75, { label: 'KIOSK', tgrp: 'front', trole: 'primary' }),
+      A('signboard', bx + bw / 2 - 0.9, top - 1.5, 1.8, 0.75, { label: 'BRAND' }),
+      /* counter + serving glass */
+      A('counter', bx + 0.7, ground - 1.15, bw - 1.4, 1.0, { tgrp: 'front', trole: 'accent' }),
+      A('glazing', bx + 0.7, top + 0.5, bw - 1.4, 1.1, { tgrp: 'front', trole: 'glass' }),
+      A('entrance', bx + bw - 1.15, ground - 2.3, 0.85, 2.3, { tgrp: 'front', trole: 'accent' }),
+      A('canopy', bx + 0.5, ground - 1.35, bw - 1.0, 0.3, { tgrp: 'front', trole: 'primary' }),
+      A('dimension', bx, ground + 0.15, bw, 0.42),
+      A('plant', 0.2, ground - 0.5, 0.45, 0.45),
+      Tx('MALL KIOSK — FRONT', 0.8, ground + 0.9, 13, { weight: 800, fill: '#1d4ed8' }),
+      Tx('6 m wide · counter + display · theme switchable', 0.8, ground + 1.25, 8, { fill: MID }),
+    ];
+    return { page, objects, name: 'Mall Kiosk — Front Elevation' };
+  }
+
+  /* ---- clinic front via shared frontElev ---- */
+  if (kind === 'clinicfront') {
+    return frontElev({
+      name: 'Clinic + Pharmacy — Front Elevation', wm: 8, hm: 5.6,
+      floors: 1, wn: 3, pil: true, acp: true, riser: true,
+      band: '#0e7490', left: 'glazing', leftSign: 'CLINIC',
+      right: 'glazing', rightSign: 'PHARMACY', ew: 2.1,
+      brand: 'SHANTI CLINIC', logo: true, no: 'SHOP-4',
+      title: 'CLINIC + PHARMACY —8 m FRONT',
+      sub: '1-floor · teal ACP pilasters · theme switchable',
+    });
+  }
+
+  /* ---- G+2: shop + two residential floors ---- */
+  if (kind === 'gplus2') {
+    const wm = 9, hm = 10.6;
+    const page = { w: U(wm), h: U(hm + 2.6), bg: '#ffffff' };
+    const bx = 1.0, bw = wm - 2, top = 1.6, ground = top + hm;
+    const gTop = ground - 3.6;                  /* shop zone */
+    const f2Top = top + 3.5;                    /* second-floor top */
+    const objects = [
+      { id: id(), type: 'line', x: U(bx - 0.7), y: U(ground), w: U(bw + 1.4), h: 0, rot: 0, stroke: '#0f172a', fill: 'none', sw: 4 },
+      Object.assign(Box(bx, top, bw, hm, '#f8fafc', '#334155', 2), { tgrp: 'front', trole: 'wall' }),
+      /* parapet + coping */
+      Box(bx - 0.25, top - 0.55, bw + 0.5, 0.55, '#e2e8f0', '#94a3b8', 2),
+      Box(bx - 0.25, top - 0.68, bw + 0.5, 0.16, '#cbd5e1', '#94a3b8', 2),
+      /* floor bands */
+      Box(bx, gTop, bw, 0.3, '#e2e8f0', '#94a3b8'),
+      Box(bx, f2Top, bw, 0.3, '#e2e8f0', '#94a3b8'),
+      /* floor2 windows (top) */
+      A('window', bx + 1.0, top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw / 2 - 0.85, top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw - 2.7, top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      /* floor1 windows (middle) */
+      A('window', bx + 1.0, f2Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw / 2 - 0.85, f2Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw - 2.7, f2Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      /* balcony over shop */
+      Box(bx + bw / 2 - 1.4, gTop - 0.9, 2.8, 0.18, '#e2e8f0', '#94a3b8'),
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 1.4), y: U(gTop - 1.7), w: U(2.8), h: 0, rot: 0, stroke: '#64748b', fill: 'none', sw: 2.4 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 1.4), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 2 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 + 1.4), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 2 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 0.7), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      { id: id(), type: 'line', x: U(bx + bw / 2), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 + 0.7), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      /* shop front */
+      A('shutter', bx + 0.35, gTop + 1.0, 2.1, 2.4, { tgrp: 'front', trole: 'accent' }),
+      A('glazing', bx + bw - 3.0, gTop + 1.0, 2.65, 2.4, { tgrp: 'front', trole: 'glass' }),
+      A('entrance', bx + bw / 2 - 0.95, gTop + 0.7, 1.9, 2.7, { tgrp: 'front', trole: 'accent' }),
+      A('canopy', bx + bw / 2 - 1.3, gTop + 0.4, 2.6, 0.42, { tgrp: 'front', trole: 'primary' }),
+      A('fascia', bx - 0.3, gTop - 0.75, bw + 0.6, 0.8, { label: 'SHOPS + RESIDENCE', tgrp: 'front', trole: 'primary' }),
+      A('signboard', bx + 0.4, top + 6.4, 2.4, 0.8, { label: 'G+2' }),
+      A('dimension', bx, ground + 0.15, bw, 0.42),
+      A('plant', 0.3, ground - 0.6, 0.5, 0.5),
+      A('plant', wm - 0.8, ground - 0.6, 0.5, 0.5),
+      Tx('SHOP + RESIDENCE — G+2 FRONT', 1.0, ground + 0.95, 13, { weight: 800, fill: '#1d4ed8' }),
+      Tx('9 m front · shop +2 homes above · theme switchable', 1.0, ground + 1.3, 8, { fill: MID }),
+    ];
+    return { page, objects, name: 'G+2 Shop + Residence — Front' };
+  }
+
+  /* ---- G+3: shop + three residential floors ---- */
+  if (kind === 'gplus3') {
+    const wm = 9, hm = 14.1;
+    const page = { w: U(wm), h: U(hm + 2.6), bg: '#ffffff' };
+    const bx = 1.0, bw = wm - 2, top = 1.6, ground = top + hm;
+    const gTop = ground - 3.6;                  /* shop zone */
+    const f2Top = top + 3.5;                    /* floor2 top */
+    const f3Top = top + 7.0;                    /* floor3 top */
+    const objects = [
+      { id: id(), type: 'line', x: U(bx - 0.7), y: U(ground), w: U(bw + 1.4), h: 0, rot: 0, stroke: '#0f172a', fill: 'none', sw: 4 },
+      Object.assign(Box(bx, top, bw, hm, '#f8fafc', '#334155', 2), { tgrp: 'front', trole: 'wall' }),
+      Box(bx - 0.25, top - 0.55, bw + 0.5, 0.55, '#e2e8f0', '#94a3b8', 2),
+      Box(bx - 0.25, top - 0.68, bw + 0.5, 0.16, '#cbd5e1', '#94a3b8', 2),
+      Box(bx, gTop, bw, 0.3, '#e2e8f0', '#94a3b8'),
+      Box(bx, f2Top, bw, 0.3, '#e2e8f0', '#94a3b8'),
+      Box(bx, f3Top, bw, 0.3, '#e2e8f0', '#94a3b8'),
+      /* three window rows */
+      A('window', bx + 1.0, top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw / 2 - 0.85, top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw - 2.7, top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + 1.0, f3Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw / 2 - 0.85, f3Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw - 2.7, f3Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + 1.0, f2Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw / 2 - 0.85, f2Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      A('window', bx + bw - 2.7, f2Top + 0.95, 1.7, 1.5, { tgrp: 'front', trole: 'glass' }),
+      /* balcony over shop */
+      Box(bx + bw / 2 - 1.4, gTop - 0.9, 2.8, 0.18, '#e2e8f0', '#94a3b8'),
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 1.4), y: U(gTop - 1.7), w: U(2.8), h: 0, rot: 0, stroke: '#64748b', fill: 'none', sw: 2.4 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 1.4), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 2 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 + 1.4), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 2 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 - 0.7), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      { id: id(), type: 'line', x: U(bx + bw / 2), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      { id: id(), type: 'line', x: U(bx + bw / 2 + 0.7), y: U(gTop - 1.7), w: 0, h: U(0.8), rot: 0, stroke: '#64748b', fill: 'none', sw: 1.6 },
+      /* shop front */
+      A('shutter', bx + 0.35, gTop + 1.0, 2.1, 2.4, { tgrp: 'front', trole: 'accent' }),
+      A('glazing', bx + bw - 3.0, gTop + 1.0, 2.65, 2.4, { tgrp: 'front', trole: 'glass' }),
+      A('entrance', bx + bw / 2 - 0.95, gTop + 0.7, 1.9, 2.7, { tgrp: 'front', trole: 'accent' }),
+      A('canopy', bx + bw / 2 - 1.3, gTop + 0.4, 2.6, 0.42, { tgrp: 'front', trole: 'primary' }),
+      A('fascia', bx - 0.3, gTop - 0.75, bw + 0.6, 0.8, { label: 'SHOPS + RESIDENCE', tgrp: 'front', trole: 'primary' }),
+      A('signboard', bx + 0.4, top + 9.9, 2.4, 0.8, { label: 'G+3' }),
+      A('dimension', bx, ground + 0.15, bw, 0.42),
+      A('plant', 0.3, ground - 0.6, 0.5, 0.5),
+      A('plant', wm - 0.8, ground - 0.6, 0.5, 0.5),
+      Tx('SHOP + RESIDENCE — G+3 FRONT', 1.0, ground + 0.95, 13, { weight: 800, fill: '#1d4ed8' }),
+      Tx('9 m front · shop +3 homes above · theme switchable', 1.0, ground + 1.3, 8, { fill: MID }),
+    ];
+    return { page, objects, name: 'G+3 Shop + Residence — Front' };
+  }
+
   /* blank */
   return {
     page: { w: U(12), h: U(8), bg: '#ffffff' },
@@ -4432,47 +5042,57 @@ function buildTemplate(kind) {
 }
 
 const TEMPLATES = [
-  { id: 'retail', name: 'Retail Shop (12×8 m)', desc: 'Floor plan with storage, racks & checkout' },
-  { id: 'clothing', name: 'Clothing Store (10×7 m)', desc: 'Racks, island display & cashier' },
-  { id: 'facade', name: 'Shop Front Elevation', desc: 'Fascia, cladding, glazing & signage' },
-  { id: 'restaurant', name: 'Restaurant / Café (10×7 m)', desc: 'Kitchen, dining tables, billing' },
-  { id: 'office', name: 'Office (10×7 m)', desc: 'Cabin, meeting room, open desks' },
-  { id: 'pharmacy', name: 'Pharmacy (8×6 m)', desc: 'Shelves, OTC island, prescription counter' },
-  { id: 'grocery', name: 'Grocery / Kirana (10×7 m)', desc: 'Gondolas, fresh counter, billing' },
-  { id: 'salon', name: 'Salon / Parlor (8×6 m)', desc: 'Styling stations, wash area, reception' },
-  { id: 'electronics', name: 'Electronics Shop (8×6 m)', desc: 'Display counters, islands, service desk' },
-  { id: 'jewelry', name: 'Jewellery Showroom (8×6 m)', desc: 'Glass counters, islands, cashier' },
-  { id: 'dieline', name: 'Box Dieline', desc: 'Tuck carton net — cut & fold lines' },
-  { id: 'labelsheet', name: 'Labels & Stickers', desc: 'Product labels, stickers, sleeve' },
-  { id: 'giftset', name: 'Gift Packaging Set', desc: 'Gift box, bag, mug, bottle' },
-  { id: 'foodpack', name: 'Food To-Go Set', desc: 'Pizza box, meal box, cup, pouch' },
-  { id: 'productline', name: 'Product Lineup', desc: 'Bottle, can, cup, jar, tube, carton' },
-  { id: 'recce', name: 'Recce / Site Survey', desc: 'Dimensioned front elevation + measurement table + checklist' },
-  { id: 'fabrication', name: 'Steel Fabrication Drawing', desc: 'Base plate + column detail, welds, dims, title block' },
-  { id: 'electrical', name: 'Electrical Layout', desc: 'Lights, sockets, switches, cable routes + legend' },
-  { id: 'cutlist', name: 'Furniture Cut List', desc: 'Table plan + side elevation + dimensioned cut list' },
-  { id: 'gate', name: 'Sliding Gate Drawing', desc: 'MS gate elevation — bars, lock, wheels, sizes' },
-  { id: 'hoarding', name: 'Flex Hoarding Mockup', desc: '8×4 ft board on wall — print + dimension notes' },
-  { id: 'tourexec', name: 'Store Tour (Design → Execution)', desc: 'Pitch board: Affinity design to installed mockup' },
-  { id: 'hosp1', name: 'Hospital — Ground Floor (24×16 m)', desc: 'OPD ×3, reception, medical store, pharmacy, casualty' },
-  { id: 'hosp2', name: 'Hospital — First Floor (24×16 m)', desc: 'Male/female wards (8 beds each), ICU, recovery' },
-  { id: 'hosp3', name: 'Hospital — Second Floor (24×16 m)', desc: '2 operation theatres, sterile, admin, conference' },
-  { id: 'hosp4', name: 'Hospital — Front Elevation (3 floors)', desc: 'Sign board + ACP cladding facade, fascia, glazing' },
-  { id: 'hotel1', name: 'Hotel — Ground Floor (24×16 m)', desc: 'Lobby + reception, restaurant, kitchen, front office' },
-  { id: 'hotel2', name: 'Hotel — First Floor (24×16 m)', desc: '8 guest rooms (double/twin), stairs + lift core' },
-  { id: 'hotel3', name: 'Hotel — Front Elevation (2 floors)', desc: 'Grand Hotel sign board, ACP, glass lobby' },
-  { id: 'school1', name: 'School — Ground Floor (24×16 m)', desc: 'Class ×2, principal, staff, assembly hall' },
-  { id: 'school2', name: 'School — First Floor (24×16 m)', desc: 'Library, science + computer labs, class ×2' },
-  { id: 'school3', name: 'School — Front Elevation', desc: 'School sign board, admissions glow, glazing' },
-  { id: 'bank1', name: 'Bank — Ground Floor (24×16 m)', desc: 'Vault, manager, cash counters ×4, waiting, ATM' },
-  { id: 'bank2', name: 'Bank — First Floor (24×16 m)', desc: 'Admin, departments, conference, records' },
-  { id: 'bank3', name: 'Bank — Front Elevation (2 floors)', desc: 'Bank sign board, security glazing, ACP' },
-  { id: 'restfront', name: 'Restaurant — Front Elevation', desc: 'Branded fascia + dining glazing + glow board' },
-  { id: 'salonfront', name: 'Salon — Front Elevation', desc: 'Salon sign + display glass + walk-ins glow' },
-  { id: 'retailfront', name: 'Retail Showroom — Front Elevation', desc: 'Shutter + display glazing + sale glow' },
-  { id: 'groceryfront', name: 'Grocery Store — Front Elevation', desc: 'Shutter + 24×7 sign board front' },
-  { id: 'mobile1', name: 'Brand Mobile Store — Floor Plan (12×8 m)', desc: 'Demo tables, brand wall, accessory wall, billing + service' },
-  { id: 'mobile2', name: 'Mobile Store — Front Elevation', desc: 'Glass front, brand sign board + offers glow' },
-  { id: 'mobile3', name: 'Mobile Store — Front + Side Elevation', desc: '2-level elevation, front + side, 🎨 theme switchable' },
-  { id: 'blank', name: 'Blank Canvas', desc: 'Start from an empty 12×8 m page' },
+  { id: 'retail', name: 'Retail Shop (12×8 m)', desc: 'Floor plan with storage, racks & checkout', hi: 'रिटेल दुकान' },
+  { id: 'clothing', name: 'Clothing Store (10×7 m)', desc: 'Racks, island display & cashier', hi: 'कपड़ों की दुकान' },
+  { id: 'facade', name: 'Shop Front Elevation', desc: 'Fascia, cladding, glazing & signage', hi: 'दुकान का फ्रंट' },
+  { id: 'restaurant', name: 'Restaurant / Café (10×7 m)', desc: 'Kitchen, dining tables, billing', hi: 'रेस्टोरेंट / कैफे' },
+  { id: 'office', name: 'Office (10×7 m)', desc: 'Cabin, meeting room, open desks', hi: 'ऑफिस' },
+  { id: 'pharmacy', name: 'Pharmacy (8×6 m)', desc: 'Shelves, OTC island, prescription counter', hi: 'दवाई की दुकान' },
+  { id: 'grocery', name: 'Grocery / Kirana (10×7 m)', desc: 'Gondolas, fresh counter, billing', hi: 'किराना दुकान' },
+  { id: 'salon', name: 'Salon / Parlor (8×6 m)', desc: 'Styling stations, wash area, reception', hi: 'सैलून / पार्लर' },
+  { id: 'electronics', name: 'Electronics Shop (8×6 m)', desc: 'Display counters, islands, service desk', hi: 'इलेक्ट्रॉनिक्स दुकान' },
+  { id: 'jewelry', name: 'Jewellery Showroom (8×6 m)', desc: 'Glass counters, islands, cashier', hi: 'ज्वेलरी शोरूम' },
+  { id: 'dieline', name: 'Box Dieline', desc: 'Tuck carton net — cut & fold lines', hi: 'डायलाइन बॉक्स' },
+  { id: 'labelsheet', name: 'Labels & Stickers', desc: 'Product labels, stickers, sleeve', hi: 'लेबल शीट' },
+  { id: 'giftset', name: 'Gift Packaging Set', desc: 'Gift box, bag, mug, bottle', hi: 'गिफ्ट सेट' },
+  { id: 'foodpack', name: 'Food To-Go Set', desc: 'Pizza box, meal box, cup, pouch', hi: 'फूड पैकेजिंग' },
+  { id: 'productline', name: 'Product Lineup', desc: 'Bottle, can, cup, jar, tube, carton', hi: 'प्रोडक्ट लाइनअप' },
+  { id: 'recce', name: 'Recce / Site Survey', desc: 'Dimensioned front elevation + measurement table + checklist', hi: 'साइट सर्वे' },
+  { id: 'fabrication', name: 'Steel Fabrication Drawing', desc: 'Base plate + column detail, welds, dims, title block', hi: 'स्टील फैब्रिकेशन' },
+  { id: 'electrical', name: 'Electrical Layout', desc: 'Lights, sockets, switches, cable routes + legend', hi: 'इलेक्ट्रिकल लेआउट' },
+  { id: 'cutlist', name: 'Furniture Cut List', desc: 'Table plan + side elevation + dimensioned cut list', hi: 'फर्नीचर कट लिस्ट' },
+  { id: 'gate', name: 'Sliding Gate Drawing', desc: 'MS gate elevation — bars, lock, wheels, sizes', hi: 'स्लाइडिंग गेट' },
+  { id: 'hoarding', name: 'Flex Hoarding Mockup', desc: '8×4 ft board on wall — print + dimension notes', hi: 'फ्लेक्स होर्डिंग' },
+  { id: 'tourexec', name: 'Store Tour (Design → Execution)', desc: 'Pitch board: Affinity design to installed mockup', hi: 'स्टोर टूर' },
+  { id: 'hosp1', name: 'Hospital — Ground Floor (24×16 m)', desc: 'OPD ×3, reception, medical store, pharmacy, casualty', hi: 'हॉस्पिटल ग्राउंड फ्लोर' },
+  { id: 'hosp2', name: 'Hospital — First Floor (24×16 m)', desc: 'Male/female wards (8 beds each), ICU, recovery', hi: 'हॉस्पिटल फर्स्ट फ्लोर' },
+  { id: 'hosp3', name: 'Hospital — Second Floor (24×16 m)', desc: '2 operation theatres, sterile, admin, conference', hi: 'हॉस्पिटल सेकंड फ्लोर' },
+  { id: 'hosp4', name: 'Hospital — Front Elevation (3 floors)', desc: 'Sign board + ACP cladding facade, fascia, glazing', hi: 'हॉस्पिटल फ्रंट' },
+  { id: 'hotel1', name: 'Hotel — Ground Floor (24×16 m)', desc: 'Lobby + reception, restaurant, kitchen, front office', hi: 'होटल ग्राउंड फ्लोर' },
+  { id: 'hotel2', name: 'Hotel — First Floor (24×16 m)', desc: '8 guest rooms (double/twin), stairs + lift core', hi: 'होटल फर्स्ट फ्लोर' },
+  { id: 'hotel3', name: 'Hotel — Front Elevation (2 floors)', desc: 'Grand Hotel sign board, ACP, glass lobby', hi: 'होटल फ्रंट' },
+  { id: 'school1', name: 'School — Ground Floor (24×16 m)', desc: 'Class ×2, principal, staff, assembly hall', hi: 'स्कूल ग्राउंड फ्लोर' },
+  { id: 'school2', name: 'School — First Floor (24×16 m)', desc: 'Library, science + computer labs, class ×2', hi: 'स्कूल फर्स्ट फ्लोर' },
+  { id: 'school3', name: 'School — Front Elevation', desc: 'School sign board, admissions glow, glazing', hi: 'स्कूल फ्रंट' },
+  { id: 'bank1', name: 'Bank — Ground Floor (24×16 m)', desc: 'Vault, manager, cash counters ×4, waiting, ATM', hi: 'बैंक ग्राउंड फ्लोर' },
+  { id: 'bank2', name: 'Bank — First Floor (24×16 m)', desc: 'Admin, departments, conference, records', hi: 'बैंक फर्स्ट फ्लोर' },
+  { id: 'bank3', name: 'Bank — Front Elevation (2 floors)', desc: 'Bank sign board, security glazing, ACP', hi: 'बैंक फ्रंट' },
+  { id: 'restfront', name: 'Restaurant — Front Elevation', desc: 'Branded fascia + dining glazing + glow board', hi: 'रेस्टोरेंट फ्रंट' },
+  { id: 'salonfront', name: 'Salon — Front Elevation', desc: 'Salon sign + display glass + walk-ins glow', hi: 'सैलून फ्रंट' },
+  { id: 'retailfront', name: 'Retail Showroom — Front Elevation', desc: 'Shutter + display glazing + sale glow', hi: 'रिटेल फ्रंट' },
+  { id: 'groceryfront', name: 'Grocery Store — Front Elevation', desc: 'Shutter + 24×7 sign board front', hi: 'किराना फ्रंट' },
+  { id: 'mobile1', name: 'Brand Mobile Store — Floor Plan (12×8 m)', desc: 'Demo tables, brand wall, accessory wall, billing + service', hi: 'मोबाइल स्टोर प्लान' },
+  { id: 'mobile2', name: 'Mobile Store — Front Elevation', desc: 'Glass front, brand sign board + offers glow', hi: 'मोबाइल स्टोर फ्रंट' },
+  { id: 'mobile3', name: 'Mobile Store — Front + Side Elevation', desc: '2-level elevation, front + side, 🎨 theme switchable', hi: 'मोबाइल फ्रंट + साइड' },
+  { id: 'tailor', name: 'Tailor Shop (8×6 m)', desc: 'Cutting table, machines, fabric storage', hi: 'दर्ज़ी की दुकान' },
+  { id: 'gym', name: 'Gym Layout (10×7 m)', desc: 'Cardio, weights, yoga, lockers', hi: 'जिम लेआउट' },
+  { id: 'godown', name: 'Godown / Warehouse (12×8 m)', desc: 'Rack rows, loading lane, office cabin', hi: 'गोदाम / वेयरहाउस' },
+  { id: 'coaching', name: 'Coaching Classes (10×7 m)', desc: 'Board, teacher desk, 12 student seats', hi: 'कोचिंग क्लास' },
+  { id: 'kitchen', name: 'Restaurant Kitchen (8×6 m)', desc: 'Counters, sink, range, service pass', hi: 'रेस्टोरेंट रसोई' },
+  { id: 'gplus1', name: 'G+1 Shop + Residence — Front', desc: 'Shop below, home above — theme switchable', hi: 'जी+1 दुकान + मकान' },
+  { id: 'kiosk', name: 'Mall Kiosk — Front Elevation', desc: 'Counter + serving glass — theme switchable', hi: 'मॉल कियोस्क' },
+  { id: 'clinicfront', name: 'Clinic + Pharmacy — Front', desc: 'Teal ACP pilasters — theme switchable', hi: 'क्लीनिक फ्रंट' },
+  { id: 'gplus2', name: 'G+2 Shop + Residence — Front', desc: 'Shop + two floors — theme switchable', hi: 'जी+2 दुकान + मकान' },
+  { id: 'gplus3', name: 'G+3 Shop + Residence — Front', desc: 'Shop + three floors — theme switchable', hi: 'जी+3 दुकान + मकान' },
+  { id: 'blank', name: 'Blank Canvas', desc: 'Start from an empty 12×8 m page', hi: 'खाली पन्ना' },
 ];

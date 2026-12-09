@@ -26,6 +26,10 @@ const newId = () => 'o' + (uid++);
 const state = {
   page: { w: 480, h: 320, bg: '#ffffff' },
   objects: [],
+  /* multi-page (r37): current page is live (page/objects); others live in pages[] */
+  pageName: 'Page 1',
+  pageOrder: ['Page 1'],
+  pages: [],
   sel: new Set(),
   tool: 'select',
   zoom: 1,
@@ -66,7 +70,7 @@ const byId = (id) => state.objects.find((o) => o.id === id);
 /* ============================================================
    History
    ============================================================ */
-const snap = () => JSON.stringify({ page: state.page, objects: state.objects });
+const snap = () => JSON.stringify({ page: state.page, objects: state.objects, pageName: state.pageName, pageOrder: state.pageOrder, pages: state.pages });
 
 function pushUndo(before) {
   if (before == null || before === snap()) return;
@@ -74,13 +78,72 @@ function pushUndo(before) {
   if (undoStack.length > 120) undoStack.shift();
   redoStack = [];
 }
+
+/* ============================================================
+   💾 Autosave + restore — har change localStorage me
+   (armed only after boot, so default load never clobbers
+   a previous session the user may still want to restore)
+   ============================================================ */
+const AS_KEY = 'layoutbuddy_autosave_v1';
+const AS_HIST = 'layoutbuddy_autosave_hist_v1';   /* last5 snapshots */
+let asArmed = false, asTimer = 0;
+function scheduleAutosave() {
+  if (!asArmed) return;
+  clearTimeout(asTimer);
+  asTimer = setTimeout(autosaveWrite, 800);
+}
+function autosaveWrite() {
+  try {
+    const data = { app: 'layoutbuddy', version: 1, ts: Date.now(), unit: state.unit,
+      alignTo: state.alignTo, elevTheme: state.elevTheme || {}, page: state.page, objects: state.objects,
+      pageName: state.pageName, pageOrder: state.pageOrder, pages: state.pages };
+    const next = JSON.stringify(data);
+    const prev = localStorage.getItem(AS_KEY);
+    if (prev && prev !== next) {
+      /* previous snapshot ko history me daalo (max5) */
+      let hist = [];
+      try { hist = JSON.parse(localStorage.getItem(AS_HIST) || '[]'); } catch (e2) { hist = []; }
+      if (!Array.isArray(hist)) hist = [];
+      hist.unshift({ ts: Date.now(), data: prev });
+      try { localStorage.setItem(AS_HIST, JSON.stringify(hist.slice(0, 5))); } catch (e3) { /* full — chhod do */ }
+    }
+    localStorage.setItem(AS_KEY, next);
+  } catch (e) { /* quota / private mode — chup reh */ }
+}
+function openHist() {
+  let hist = [];
+  try { hist = JSON.parse(localStorage.getItem(AS_HIST) || '[]'); } catch (e) { hist = []; }
+  if (!Array.isArray(hist)) hist = [];
+  $('#histBody').innerHTML = hist.length
+    ? hist.map((h, i) => {
+        let n = 0;
+        try { n = (JSON.parse(h.data) || {}).objects?.length || 0; } catch (e) { n = 0; }
+        return `<button class="btn wide hist-row" data-hist="${i}">🕘 ${new Date(h.ts).toLocaleString()} — <b>${n}</b> objects</button>`;
+      }).join('')
+    : '<p class="note">Abhi koi purana version nahi — kuch edit karo, autosave history ban jayegi.</p>';
+  $('#histModal').hidden = false;
+}
+function autosaveOffer() {
+  try {
+    const d = JSON.parse(localStorage.getItem(AS_KEY) || 'null');
+    if (!d || d.app !== 'layoutbuddy' || !Array.isArray(d.objects) || !d.objects.length || !d.page) return;
+    const c = $('#restoreCount');
+    if (c) c.textContent = d.objects.length;
+    const bar = $('#restoreBar');
+    if (bar) bar.hidden = false;
+  } catch (e) { /* corrupt — ignore */ }
+}
 function restore(s) {
   const d = JSON.parse(s);
   state.page = d.page;
   state.objects = d.objects;
+  state.pageName = d.pageName || 'Page 1';
+  state.pageOrder = Array.isArray(d.pageOrder) && d.pageOrder.length ? d.pageOrder : ['Page 1'];
+  state.pages = Array.isArray(d.pages) ? d.pages : [];
   state.sel = new Set([...state.sel].filter((id) => state.objects.some((o) => o.id === id)));
   bumpUid();
   renderAll();
+  scheduleAutosave();
 }
 function undo() {
   if (!undoStack.length) return toast('Nothing to undo');
@@ -442,6 +505,7 @@ function renderLayers() {
     const o = state.objects[i];
     rows.push(`<div class="layer${state.sel.has(o.id) ? ' sel' : ''}${o.hidden ? ' off' : ''}" data-lid="${o.id}" title="Select · dbl-click = rename">
       <button class="lay-eye" data-lay="eye" title="Show / hide / छुपाएँ">${o.hidden ? '🚫' : '👁'}</button>
+      <button class="lay-eye" data-lay="lock" title="Lock / unlock — locked par canvas se select nahi hoga">${o.locked ? '🔒' : '🔓'}</button>
       <span class="lay-name">${esc(layerName(o))}</span>
       <span class="lay-ops">
         <button class="lay-btn" data-lay="up" title="Forward / आगे">▲</button>
@@ -471,6 +535,16 @@ function layerHide(id) {
   if (o.hidden) state.sel.delete(id);
   pushUndo(before);
   renderAll();
+}
+function layerLock(id) {
+  const o = byId(id);
+  if (!o) return;
+  const before = snap();
+  o.locked = !o.locked;
+  if (o.locked) state.sel.delete(id);
+  pushUndo(before);
+  renderAll();
+  toast(o.locked ? '🔒 Locked — ab canvas par select nahi hoga' : '🔓 Unlocked');
 }
 function layerDelete(id) {
   const i = state.objects.findIndex((o) => o.id === id);
@@ -522,6 +596,7 @@ function layerRename(id) {
     const btn = e.target.closest('[data-lay]');
     if (btn) {
       if (btn.dataset.lay === 'eye') { layerHide(id); return; }
+      if (btn.dataset.lay === 'lock') { layerLock(id); return; }
       if (btn.dataset.lay === 'up') { layerMove(id, 1); return; }
       if (btn.dataset.lay === 'down') { layerMove(id, -1); return; }
       if (btn.dataset.lay === 'del') { layerDelete(id); return; }
@@ -643,6 +718,11 @@ function renderProps() {
         <p><b>3.</b> Double-click any text to edit it.</p>
         <p><b>4.</b> <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Del</kbd> remove.</p>
         <p><b>📐</b> Grid + snap = <b>1 inch</b> — shapes hamesha 1 in par align.</p>
+        <button class="btn wide" data-cmd="areareport">📊 Area Report — total carpet area</button>
+        <button class="btn wide" data-cmd="frontextras">📐 Front Dimensions + Material Legend</button>
+        <button class="btn wide" data-cmd="addfloor">🏗️ Add Floor — ek aur manzil (G+n)</button>
+        <button class="btn wide" data-cmd="hist">📜 Version History — last5 autosaves</button>
+        <button class="btn wide" data-cmd="cost">💰 Cost Estimate — BOQ (paint + flooring)</button>
         <button class="btn wide" data-cmd="help">Open full help</button>
       </div>`;
     return;
@@ -710,6 +790,16 @@ function renderProps() {
       html += `<label>Label text <span class="note">(khali = text hatao)</span><input type="text" data-prop="label" placeholder="(default text)" value="${esc(o.labelOff ? '' : (o.label || assetDefaultLabel(o)))}"></label>`;
     } else if (o.type === 'asset') {
       html += `<p class="note">This item has a built-in style. Use position, size & rotation — or pick a coloured Basic shape.</p>`;
+    }
+
+    /* 📐 live room area — resize karo, sq ft turant update */
+    if (o.type === 'asset' && o.assetId === 'room') {
+      const ar = Math.round(sqftOf(o.w, o.h) * 10) / 10;
+      html += `<div class="p-head">📐 Room Area</div><div class="p-body">
+        <div class="room-big">${ar} <span>sq ft</span></div>
+        <p class="note">${(o.w / 40).toFixed(2)} × ${(o.h / 40).toFixed(2)} m · ${(o.w / 40 * 3.280839895).toFixed(1)}' × ${(o.h / 40 * 3.280839895).toFixed(1)}' — size badlo, area apne aap</p>
+        <p class="note">Naam badalne ke liye upar <b>Label text</b> field.</p>
+      </div>`;
     }
   }
 
@@ -822,6 +912,253 @@ function applyElevTheme(key, grp) {
    Toast
    ============================================================ */
 let toastTimer = null;
+/* 📐 front extras — dimension chains + material legend (undoable, one click) */
+function addFrontExtras() {
+  const themed = state.objects.filter((o) => o && o.tgrp && o.trole);
+  if (!themed.length) { toast('\uD83D\uDCD0 Front chahiye — \uD83C\uDFD7\uFE0F Front Elevations group se template load karo'); return; }
+  if (state.objects.some((o) => o.type === 'text' && (o.text || '').indexOf('MATERIAL LEGEND') === 0)) {
+    toast('Pehle se added \u2713 — Ctrl+Z se hatao'); return;
+  }
+  const grp = themed[0].tgrp;
+  const before = snap();
+  const wall = state.objects.find((o) => o.tgrp === grp && o.trole === 'wall');
+  let bx, by, bw, bh;
+  if (wall) { bx = wall.x; by = wall.y; bw = wall.w; bh = wall.h; }
+  else {
+    bx = Math.min(...themed.map((o) => o.x)); by = Math.min(...themed.map((o) => o.y));
+    bw = Math.max(...themed.map((o) => o.x + o.w)) - bx;
+    bh = Math.max(...themed.map((o) => o.y + o.h)) - by;
+  }
+  const ground = by + bh;
+  const dimH = u(0.42);
+  const mk = (assetId, x, y, w, h, extra) => Object.assign(
+    { id: newId(), type: 'asset', assetId, x, y, w, h, rot: 0, stroke: '#334155', fill: '#ffffff', sw: 1.6 }, extra || {});
+  const mkT = (text, x, y, size, extra) => Object.assign(
+    { id: newId(), type: 'text', text, x, y, w: Math.max(30, text.length * size * 0.62), h: size * 1.25,
+      rot: 0, fontSize: size, stroke: '#0f172a', fill: '#0f172a', sw: 0, weight: 400 }, extra || {});
+  const add = [];
+  /* horizontal chain:4 segments + overall */
+  const segN = 4, segW = bw / segN;
+  const ySeg = ground + u(1.75), yAll = ground + u(2.3);
+  for (let i = 0; i < segN; i++) add.push(mk('dimension', bx + i * segW, ySeg, segW, dimH));
+  add.push(mk('dimension', bx, yAll, bw, dimH));
+  /* vertical chain right:2 segments + overall (rot -90 like frontElev) */
+  const X = bx + bw + u(1.0), Xo = bx + bw + u(1.6);
+  const segH = bh / 2;
+  add.push(mk('dimension', X - segH / 2, by + segH / 2 - dimH / 2, segH, dimH, { rot: -90 }));
+  add.push(mk('dimension', X - segH / 2, by + segH * 1.5 - dimH / 2, segH, dimH, { rot: -90 }));
+  add.push(mk('dimension', Xo - bh / 2, by + bh / 2 - dimH / 2, bh, dimH, { rot: -90 }));
+  /* material legend from CURRENT theme */
+  const th = ELEV_THEMES[(state.elevTheme && state.elevTheme[grp]) || 'classic'] || ELEV_THEMES.classic;
+  const legendY = ground + u(3.15);
+  add.push(mkT('MATERIAL LEGEND \u2014 ' + th.name, bx, legendY, 11, { fill: '#334155', stroke: '#334155', weight: 700 }));
+  const roles = [['Wall', th.wall], ['Band/Fascia', th.primary], ['ACP/Accent', th.accent], ['Glass10mm', th.glass]];
+  const blockW = bw / 4, rowY = ground + u(3.6);
+  roles.forEach((r, i) => {
+    const x = bx + i * blockW;
+    add.push({ id: newId(), type: 'rect', x, y: rowY, w: u(0.5), h: u(0.5), rot: 0,
+      fill: r[1][0], stroke: r[1][1], sw: 1.5, rx: 4 });
+    add.push(mkT(r[0], x + u(0.65), rowY - u(0.03), 9.5, { fill: '#334155', stroke: '#334155', weight: 700 }));
+    add.push(mkT(r[1][0], x + u(0.65), rowY + u(0.36), 8.5, { fill: '#64748b', stroke: '#64748b' }));
+  });
+  /* grow page so chains + legend fit */
+  state.page.h = Math.max(state.page.h, ground + u(4.7));
+  state.page.w = Math.max(state.page.w, bx + bw + u(2.1));
+  state.objects.push(...add);
+  pushUndo(before);
+  fitView();
+  renderAll();
+  toast('Dimensions + Material Legend added \uD83D\uDCD0\u2713 (undo: Ctrl+Z)');
+}
+
+/* 🏗️ add one storey to the current front — mass grows up, roof shifts,
+   top window row cloned, vertical chains rescaled, band added. Undo = one step. */
+function addFloor() {
+  const themed = state.objects.filter((o) => o && o.tgrp && o.trole);
+  if (!themed.length) { toast('🏗️ Front template chahiye — 🏗️ group se load karo'); return; }
+  const grp = themed[0].tgrp;
+  const wall = state.objects.find((o) => o.tgrp === grp && o.trole === 'wall');
+  if (!wall) { toast('Building mass nahi mila'); return; }
+  const Hf = u(3.5);
+  const T = wall.y, B = wall.h;
+  const scale = (B + Hf) / B;
+  const before = snap();
+  /*1. sab kuch neeche + page grow (naya floor upar jagah banaye) */
+  state.objects.forEach((o) => { o.y += Hf; });
+  state.page.h += Hf;
+  /*2. mass upar grow */
+  wall.y -= Hf;
+  wall.h += Hf;
+  /*3. roof elements (originally mass ke upar) = net zero shift */
+  state.objects.forEach((o) => {
+    if (o === wall) return;
+    if (o.y + (o.h || 0) / 2 < T + Hf) o.y -= Hf;
+  });
+  /*4. vertical dimension chains → affine rescale to new height */
+  state.objects.forEach((o) => {
+    if (o.type === 'asset' && o.assetId === 'dimension' && (o.rot || 0) !== 0) {
+      const cx = o.x + o.w / 2;
+      const rel = (o.y + o.h / 2) - (T + Hf);          /* from old top */
+      const ncy = T + rel * scale;
+      const nw = o.w * scale;
+      o.w = nw; o.x = cx - nw / 2; o.y = ncy - o.h / 2;
+    }
+  });
+  /*5. topmost window row clone into new floor */
+  const wins = state.objects.filter((o) => o.assetId === 'window' && o.tgrp === grp);
+  if (wins.length) {
+    const minY = Math.min(...wins.map((w) => w.y));
+    wins.filter((w) => w.y <= minY + u(0.3)).forEach((w) => {
+      state.objects.push(Object.assign({}, w, { id: newId(), y: w.y - Hf }));
+    });
+  }
+  /*6. floor band at old-top boundary */
+  state.objects.push({ id: newId(), type: 'rect', x: wall.x, y: T + Hf, w: wall.w, h: u(0.3),
+    rot: 0, fill: '#e2e8f0', stroke: '#94a3b8', sw: 1.5, rx: 0 });
+  pushUndo(before);
+  fitView();
+  renderAll();
+  toast('🏗️ Floor added ✓ — ek aur manzil ready');
+}
+
+/* \U0001F4CA area report → PNG (hand-drawn canvas, zero-dep) */
+/* ---------- cost estimate / BOQ (r36) — rooms = assetId 'room' (same as area report) ---------- */
+function costNum(id, dflt) {
+  const el = document.getElementById(id);
+  const v = el ? parseFloat(el.value) : NaN;
+  return isNaN(v) || v < 0 ? dflt : v;
+}
+function buildCost() {
+  const wh = costNum('costWh', 10);
+  const rateP = costNum('costPaint', 18);
+  const rateF = costNum('costFloor', 45);
+  const rooms = state.objects.filter((o) => o.assetId === 'room');
+  const rows = rooms.map((o, i) => {
+    const area = sqftOf(o.w, o.h);                       /* same math as area report */
+    const fw = (o.w / 40) * 3.280839895, fh = (o.h / 40) * 3.280839895;
+    const perim = 2 * (fw + fh);                         /* full perimeter = wall length */
+    const wall = perim * wh;
+    return {
+      name: ((o.label || '').trim()) || ('Room ' + (i + 1)),
+      area, perim, wall,
+      paint: wall * rateP,
+      floor: area * rateF,
+    };
+  });
+  const t = rows.reduce((acc, r) => ({
+    area: acc.area + r.area, perim: acc.perim + r.perim, wall: acc.wall + r.wall,
+    paint: acc.paint + r.paint, floor: acc.floor + r.floor,
+  }), { area: 0, perim: 0, wall: 0, paint: 0, floor: 0 });
+  t.total = t.paint + t.floor;
+  return { rows, t, wh, rateP, rateF };
+}
+function inr(n) { return Math.round(n).toLocaleString('en-IN'); }
+function renderCost() {
+  const body = document.getElementById('costBody');
+  if (!body) return;
+  const { rows, t, wh, rateP, rateF } = buildCost();
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="5" style="color:#94a3b8">Pehle Room/Area asset add karo \uD83E\uDDEF</td></tr>';
+  } else {
+    body.innerHTML = rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${Math.round(r.area * 10) / 10}</td><td>${Math.round(r.perim * 10) / 10}</td><td>${inr(r.paint)}</td><td>${inr(r.floor)}</td></tr>`).join('');
+  }
+  const el = document.getElementById('costTotal');
+  if (el) {
+    el.innerHTML = `<span>${rows.length} room(s) &middot; wall ${inr(t.wall)} ft&sup2; @ &#8377;${rateP} + floor ${inr(t.area)} ft&sup2; @ &#8377;${rateF} (h=${wh} ft)</span><span>GRAND &#8377; ${inr(t.total)}</span>`;
+  }
+}
+function openCost() {
+  const m = document.getElementById('costModal');
+  if (!m) return;
+  m.hidden = false;
+  renderCost();
+  renderAll();
+}
+function exportCostCSV() {
+  const { rows, t } = buildCost();
+  if (!rows.length) return toast('Pehle koi Room / Area add karo \uD83E\uDDEF');
+  const r1 = (n) => Math.round(n * 10) / 10;
+  let csv = 'Room,Area sqft,Wall ft,Paint INR,Floor INR\n';
+  for (const r of rows) csv += `${r.name},${r1(r.area)},${r1(r.perim)},${Math.round(r.paint)},${Math.round(r.floor)}\n`;
+  csv += `TOTAL,${r1(t.area)},${r1(t.perim)},${Math.round(t.paint)},${Math.round(t.floor)}\n`;
+  csv += `GRAND TOTAL INR,${Math.round(t.total)}\n`;
+  download(new Blob([csv], { type: 'text/csv' }), 'cost-estimate.csv');
+  toast('CSV downloaded \u2713');
+}
+
+function drawReportCanvas() {
+  const rooms = state.objects.filter((o) => o.assetId === 'room');
+  if (!rooms.length) { toast('Pehle koi Room / Area add karo \uD83E\uDDEF'); return null; }
+  const W = 620, pad = 24, rowH = 36;
+  const H = pad * 2 + 70 + 30 + rooms.length * rowH + 52;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  if (!g) { toast('Canvas support nahi \u26A0\uFE0F'); return null; }
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#0f172a'; g.font = 'bold 20px system-ui, sans-serif';
+  g.fillText('LayoutBuddy \u2014 Area Report', pad, pad + 26);
+  g.fillStyle = '#64748b'; g.font = '12px system-ui, sans-serif';
+  g.fillText(new Date().toLocaleString() + ' \u00B7 ' + rooms.length + ' room(s)', pad, pad + 48);
+  let y = pad + 66;
+  g.fillStyle = '#eef2ff'; g.fillRect(pad, y, W - 2 * pad, 30);
+  g.fillStyle = '#4338ca'; g.font = 'bold 12px system-ui, sans-serif';
+  g.fillText('ROOM', pad + 10, y + 20);
+  g.fillText('SIZE (FT)', pad + 260, y + 20);
+  g.fillText('SQ FT', pad + 460, y + 20);
+  y += 30;
+  rooms.forEach((o, i) => {
+    const a = Math.round(sqftOf(o.w, o.h) * 10) / 10;
+    const fw = (o.w / 40) * 3.280839895, fh = (o.h / 40) * 3.280839895;
+    if (i % 2) { g.fillStyle = '#f8fafc'; g.fillRect(pad, y, W - 2 * pad, rowH); }
+    g.fillStyle = '#0f172a'; g.font = '13px system-ui, sans-serif';
+    g.fillText(((o.label || '').trim()) || ('Room ' + (i + 1)), pad + 10, y + 23);
+    g.fillText(fw.toFixed(1) + "' \u00D7 " + fh.toFixed(1) + "'", pad + 260, y + 23);
+    g.font = 'bold 13px system-ui, sans-serif';
+    g.fillText(String(a), pad + 460, y + 23);
+    y += rowH;
+  });
+  const total = Math.round(rooms.reduce((s, o) => s + sqftOf(o.w, o.h), 0) * 10) / 10;
+  g.fillStyle = '#eef2ff'; g.fillRect(pad, y, W - 2 * pad, 44);
+  g.fillStyle = '#312e81'; g.font = 'bold 15px system-ui, sans-serif';
+  g.fillText('TOTAL', pad + 10, y + 28);
+  g.fillText(total + ' sq ft', pad + 400, y + 28);
+  return c;
+}
+
+function exportReportPNG() {
+  const c = drawReportCanvas();
+  if (!c) return;
+  c.toBlob((b) => {
+    if (b) { download(b, 'area-report.png'); toast('Report PNG saved \u2713'); }
+    else toast('PNG export failed');
+  }, 'image/png');
+}
+
+function exportReportPDF() {
+  const c = drawReportCanvas();
+  if (!c) return;
+  const dataUrl = c.toDataURL('image/jpeg', 0.92);
+  const bytes = buildPDFBytes(dataUrl.slice(dataUrl.indexOf(',') + 1),
+    c.width, c.height, c.width * 0.75, c.height * 0.75);
+  download(new Blob([bytes], { type: 'application/pdf' }), 'area-report.pdf');
+  toast('Report PDF saved \u2713');
+}
+
+function openAreaReport() {
+  const rooms = state.objects.filter((o) => o.assetId === 'room');
+  const total = rooms.reduce((sum, o) => sum + sqftOf(o.w, o.h), 0);
+  const rows = rooms.map((o, i) => {
+    const a = Math.round(sqftOf(o.w, o.h) * 10) / 10;
+    const nm = (o.label || '').trim() || ('Room ' + (i + 1));
+    const fw = (o.w / 40) * 3.280839895, fh = (o.h / 40) * 3.280839895;
+    return `<tr><td>${esc(nm)}</td><td>${fw.toFixed(1)}' × ${fh.toFixed(1)}'</td><td><b>${a}</b></td></tr>`;
+  }).join('');
+  $('#areaBody').innerHTML = rooms.length
+    ? `<table class="areatable"><tr><th>Room</th><th>Size (ft)</th><th>sq ft</th></tr>${rows}<tr class="tot"><td>Total — ${rooms.length} room${rooms.length > 1 ? 's' : ''}</td><td></td><td><b>${Math.round(total * 10) / 10}</b> sq ft</td></tr></table>`
+    : `<p class="note">Abhi koi room nahi hai 🧮 — left library me <b>Structure → Room / Area</b> pe click karo, page par drag se size do, phir yahan sab rooms ka total milega.</p>`;
+  $('#areaModal').hidden = false;
+}
 function toast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -1463,6 +1800,8 @@ svg.addEventListener('pointerdown', (e) => {
   const objEl = e.target.closest && e.target.closest('[data-id]');
   if (objEl) {
     const id = objEl.dataset.id;
+    const oLock = byId(id);
+    if (oLock && oLock.locked) { toast('🔒 Locked layer — 🔓 se unlock karo (layers panel)'); return; }
     if (e.shiftKey) {
       const mem = groupMembers(id);
       const any = mem.some((m) => state.sel.has(m));
@@ -1713,6 +2052,7 @@ svg.addEventListener('pointerup', (e) => {
     state.marquee = null;
     if (m && (m.w > 4 || m.h > 4)) {
       const hit = state.objects.filter((o) => {
+        if (o.locked) return false;
         const b = aabb(o);
         return b.x < m.x + m.w && b.x + b.w > m.x && b.y < m.y + m.h && b.y + b.h > m.y;
       });
@@ -2053,6 +2393,9 @@ function loadTemplate(kind) {
   const t = buildTemplate(kind);
   state.page = t.page;
   state.objects = t.objects;
+  state.pageName = 'Page 1';
+  state.pageOrder = ['Page 1'];
+  state.pages = [];
   state.sel.clear();
   state.addSeq = 0;
   bumpUid();
@@ -2065,6 +2408,88 @@ function loadTemplate(kind) {
 /* ============================================================
    Export / import
    ============================================================ */
+/* ---------- multi-page (r37): swap design — current page lives in state.page/objects ---------- */
+function saveCurrentPage() {
+  const i = state.pages.findIndex((p) => p.name === state.pageName);
+  const slot = {
+    name: state.pageName,
+    page: JSON.parse(JSON.stringify(state.page)),
+    objects: JSON.parse(JSON.stringify(state.objects)),
+  };
+  if (i >= 0) state.pages[i] = slot;
+  else state.pages.push(slot);
+}
+function switchPage(name) {
+  if (!name || name === state.pageName) return;
+  if (!state.pages.some((p) => p.name === name)) return toast('Page not found');
+  const before = snap();
+  saveCurrentPage();
+  const i = state.pages.findIndex((p) => p.name === name);
+  const slot = state.pages.splice(i, 1)[0];
+  state.pageName = slot.name;
+  state.page = slot.page;
+  state.objects = slot.objects;
+  state.sel.clear();
+  bumpUid();
+  pushUndo(before);
+  fitView();
+  renderAll();
+  renderPageTabs();
+  toast(`Page “${name}” ✓`);
+}
+function addPage() {
+  const before = snap();
+  saveCurrentPage();
+  let n = state.pageOrder.length + 1;
+  let name = 'Page ' + n;
+  while (state.pageOrder.includes(name)) { n++; name = 'Page ' + n; }
+  state.pageName = name;
+  state.pageOrder.push(name);
+  state.page = { w: 480, h: 320, bg: '#ffffff' };
+  state.objects = [];
+  state.sel.clear();
+  pushUndo(before);
+  fitView();
+  renderAll();
+  renderPageTabs();
+  toast('Naya page ✓');
+}
+function renamePage(oldName, newName) {
+  newName = String(newName || '').trim();
+  if (!newName || newName === oldName) return;
+  if (state.pageOrder.includes(newName)) return toast('Naam pehle se hai ⚠');
+  const before = snap();
+  const idx = state.pageOrder.indexOf(oldName);
+  if (idx >= 0) state.pageOrder[idx] = newName;
+  const slot = state.pages.find((p) => p.name === oldName);
+  if (slot) slot.name = newName;
+  if (state.pageName === oldName) state.pageName = newName;
+  pushUndo(before);
+  renderPageTabs();
+  toast('Renamed ✓');
+}
+function deletePage(name) {
+  if (state.pageOrder.length <= 1) return toast('Last page delete nahi ho sakti');
+  if (name === state.pageName) return toast('Current page delete nahi — pehle switch karo');
+  const before = snap();
+  state.pages = state.pages.filter((p) => p.name !== name);
+  state.pageOrder = state.pageOrder.filter((n2) => n2 !== name);
+  pushUndo(before);
+  renderPageTabs();
+  toast('Page deleted ✓');
+}
+function renderPageTabs() {
+  const bar = document.getElementById('pageTabs');
+  if (!bar) return;
+  const tabs = state.pageOrder.map((name) => {
+    const cur = name === state.pageName;
+    const x = state.pageOrder.length > 1
+      ? `<button class="ptab-x" data-pdel="${esc(name)}" title="Delete page">×</button>` : '';
+    return `<span class="ptab${cur ? ' active' : ''}" data-page="${esc(name)}" title="Click = switch · dblclick = rename">${esc(name)}${x}</span>`;
+  }).join('');
+  bar.innerHTML = tabs + '<button class="ptab-add" data-padd title="Naya page / New page">+</button>';
+}
+
 function buildExportSVG() {
   const { w, h, bg } = state.page;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${f(w)}" height="${f(h)}" viewBox="0 0 ${f(w)} ${f(h)}">`;
@@ -2142,6 +2567,292 @@ function exportJPG() {
 
 /* ---------- PDF export — zero-dep: JPEG embedded in a minimal PDF ----------
    Rasterise the export SVG → JPEG → single-page PDF (DCTDecode XObject). */
+/* ---------- vector PDF: buildExportSVG → PDF operators (no raster) ----------
+   V1 scope: rect/line/ellipse/path/text via affine walk; images skipped;
+   Devanagari → '?' (Helvetica has no Indic glyphs). */
+function buildVectorPDF(svgStr, pw, ph) {
+  const xml = new DOMParser().parseFromString(svgStr, 'image/svg+xml');
+  const svg = xml.documentElement;
+  const sw = parseFloat(svg.getAttribute('width')) || 1;
+  const k = pw / sw;                       /* px → pt */
+  const H = ph;
+  const parts = [];
+  const N = (v) => String(Math.round(v * 1000) / 1000);
+  /* affine [a b c d e f]: x' = a x + c y + e ; y' = b x + d y + f */
+  const mm = (m, n) => [
+    m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+    m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
+  ];
+  const AP = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const parseT = (str) => {
+    let m = [1, 0, 0, 1, 0, 0];
+    const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+    let t;
+    while ((t = re.exec(str))) {
+      const args = t[2].trim().split(/[\s,]+/).map(Number);
+      let l = [1, 0, 0, 1, 0, 0];
+      if (t[1] === 'translate') l = [1, 0, 0, 1, args[0] || 0, args[1] || 0];
+      else if (t[1] === 'scale') l = [args[0], 0, 0, args[1] != null ? args[1] : args[0], 0, 0];
+      else if (t[1] === 'rotate') {
+        const a = (args[0] || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+        l = [c, sn, -sn, c, 0, 0];
+        if (args.length >= 3) l = mm([1, 0, 0, 1, args[1], args[2]], mm(l, [1, 0, 0, 1, -args[1], -args[2]]));
+      }
+      m = mm(m, l);
+    }
+    return m;
+  };
+  const hex = (c) => {
+    if (!c || c === 'none' || c === 'transparent') return null;
+    let h = String(c).trim();
+    if (h[0] !== '#') return null;
+    h = h.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6 || /[^0-9a-fA-F]/.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+  };
+  const rgb = (c, op) => c ? `${N(c[0])} ${N(c[1])} ${N(c[2])} ${op} ` : '';
+  /* svg y-down + px→pt base flip */
+  const F = [k, 0, 0, -k, 0, H];
+
+  /* ---- path d parser → segments ---- */
+  const parseD = (d) => {
+    const segs = [];
+    const tok = String(d).match(/[MmLlHhVvQqCcAaZz]|-?\d*\.?\d+/g) || [];
+    let i = 0, cx = 0, cy = 0, sx = 0, sy = 0, cmd = '';
+    const num = () => parseFloat(tok[i++]);
+    while (i < tok.length) {
+      if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++];
+      if (!cmd) break;
+      const C = cmd.toUpperCase(), rel = cmd !== C;
+      if (C === 'Z') { segs.push({ c: 'Z' }); cx = sx; cy = sy; continue; }
+      if (C === 'M') { let x = num(), y = num(); if (rel) { x += cx; y += cy; } segs.push({ c: 'M', p: [x, y] }); cx = sx = x; cy = sy = y; cmd = rel ? 'l' : 'L'; }
+      else if (C === 'L') { let x = num(), y = num(); if (rel) { x += cx; y += cy; } segs.push({ c: 'L', p: [x, y] }); cx = x; cy = y; }
+      else if (C === 'H') { let x = num(); if (rel) x += cx; segs.push({ c: 'L', p: [x, cy] }); cx = x; }
+      else if (C === 'V') { let y = num(); if (rel) y += cy; segs.push({ c: 'L', p: [cx, y] }); cy = y; }
+      else if (C === 'Q') { let qx = num(), qy = num(), x = num(), y = num(); if (rel) { qx += cx; qy += cy; x += cx; y += cy; } segs.push({ c: 'Q', p: [qx, qy, x, y] }); cx = x; cy = y; }
+      else if (C === 'C') { let a = num(), b = num(), c2 = num(), d2 = num(), x = num(), y = num(); if (rel) { a += cx; b += cy; c2 += cx; d2 += cy; x += cx; y += cy; } segs.push({ c: 'C', p: [a, b, c2, d2, x, y] }); cx = x; cy = y; }
+      else if (C === 'A') { let rx = num(), ry = num(), rot = num(), laf = num(), fs = num(), x = num(), y = num(); if (rel) { x += cx; y += cy; } segs.push({ c: 'A', p: [rx, ry, rot, laf, fs, x, y, cx, cy] }); cx = x; cy = y; }
+      else { i++; }
+    }
+    return segs;
+  };
+  /* SVG endpoint arc → cubic Beziers (spec parameterization) */
+  const arcCubics = (x1, y1, rx, ry, phiDeg, fa, fs, x2, y2) => {
+    if (!rx || !ry) return [[x1, y1, x2, y2, x2, y2]];
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    const phi = (phiDeg || 0) * Math.PI / 180;
+    const cp = Math.cos(phi), sp = Math.sin(phi);
+    const dx2 = (x1 - x2) / 2, dy2 = (y1 - y2) / 2;
+    const x1p = cp * dx2 + sp * dy2, y1p = -sp * dx2 + cp * dy2;
+    const lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+    if (lam > 1) { const s2 = Math.sqrt(lam); rx *= s2; ry *= s2; }
+    const num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+    const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+    let co = den ? Math.sqrt(Math.max(0, num / den)) : 0;
+    if (fa === fs) co = -co;
+    const cxp = co * rx * y1p / ry, cyp = -co * ry * x1p / rx;
+    const cx = cp * cxp - sp * cyp + (x1 + x2) / 2;
+    const cy = sp * cxp + cp * cyp + (y1 + y2) / 2;
+    const ang = (ux, uy, vx, vy) => {
+      const dd = Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1;
+      let a = Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / dd)));
+      if (ux * vy - uy * vx < 0) a = -a;
+      return a;
+    };
+    const th1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+    let dth = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+    if (!fs && dth > 0) dth -= 2 * Math.PI;
+    if (fs && dth < 0) dth += 2 * Math.PI;
+    const n = Math.max(1, Math.ceil(Math.abs(dth / (Math.PI / 2))));
+    const del = dth / n, tt = (4 / 3) * Math.tan(del / 4);
+    const out = [];
+    let th = th1;
+    for (let j = 0; j < n; j++) {
+      const th2 = th + del;
+      const c1 = Math.cos(th), s1 = Math.sin(th), c2 = Math.cos(th2), s2 = Math.sin(th2);
+      const P = (co2, si2) => [cx + rx * cp * co2 - ry * sp * si2, cy + rx * sp * co2 + ry * cp * si2];
+      const D = (co2, si2) => [-rx * cp * si2 - ry * sp * co2, -rx * sp * si2 + ry * cp * co2];
+      const p1 = P(c1, s1), p2 = P(c2, s2), d1 = D(c1, s1), d2 = D(c2, s2);
+      out.push([p1[0] + tt * d1[0], p1[1] + tt * d1[1], p2[0] - tt * d2[0], p2[1] - tt * d2[1], p2[0], p2[1]]);
+      th = th2;
+    }
+    return out;
+  };
+
+  const styleOf = (el) => ({
+    fill: hex(el.getAttribute('fill')),
+    stroke: hex(el.getAttribute('stroke')),
+    sw: parseFloat(el.getAttribute('stroke-width')) || 1,
+    dash: (el.getAttribute('stroke-dasharray') || '').trim(),
+    cap: el.getAttribute('stroke-linecap') || 'butt',
+    join: el.getAttribute('stroke-linejoin') || 'miter',
+  });
+  const setState = (st, M) => {
+    const sc = k * Math.hypot(M[0], M[1]);      /* uniform scale px→pt */
+    let out = '0 G 0 g1 w []0 d 0 J0 j ';
+    if (st.fill) out += rgb(st.fill, 'rg');
+    if (st.stroke) {
+      out += rgb(st.stroke, 'RG');
+      out += `${N(st.sw * sc)} w `;
+      if (st.dash) out += `[${st.dash.split(/[\s,]+/).map((v) => N(parseFloat(v) * sc)).join(' ')}]0 d `;
+      out += st.cap === 'round' ? '1 J ' : st.cap === 'square' ? '2 J ' : '';
+      out += st.join === 'round' ? '1 j ' : st.join === 'bevel' ? '2 j ' : '';
+    }
+    return out;
+  };
+
+  /* segment list (svg space) → path ops in device space */
+  const emitPath = (segs, T, st, M) => {
+    if (!st.fill && !st.stroke) return;
+    let d = '', px = 0, py = 0;
+    const to = (x, y) => AP(T, x, y);
+    for (const s of segs) {
+      if (s.c === 'M') { const q = to(s.p[0], s.p[1]); d += `${N(q[0])} ${N(q[1])} m `; px = s.p[0]; py = s.p[1]; }
+      else if (s.c === 'L') { const q = to(s.p[0], s.p[1]); d += `${N(q[0])} ${N(q[1])} l `; px = s.p[0]; py = s.p[1]; }
+      else if (s.c === 'Q') {
+        const [qx, qy, x, y] = s.p;
+        const c1x = px + (2 / 3) * (qx - px), c1y = py + (2 / 3) * (qy - py);
+        const c2x = x + (2 / 3) * (qx - x), c2y = y + (2 / 3) * (qy - y);
+        const a = to(c1x, c1y), b = to(c2x, c2y), c = to(x, y);
+        d += `${N(a[0])} ${N(a[1])} ${N(b[0])} ${N(b[1])} ${N(c[0])} ${N(c[1])} c `;
+        px = x; py = y;
+      } else if (s.c === 'C') {
+        const [a, b, c2, d2, x, y] = s.p;
+        const p1 = to(a, b), p2 = to(c2, d2), p3 = to(x, y);
+        d += `${N(p1[0])} ${N(p1[1])} ${N(p2[0])} ${N(p2[1])} ${N(p3[0])} ${N(p3[1])} c `;
+        px = x; py = y;
+      } else if (s.c === 'A') {
+        const [rx, ry, rot, laf, fs, x, y, x1, y1] = s.p;
+        for (const cb of arcCubics(x1, y1, rx, ry, rot, laf, fs, x, y)) {
+          const p1 = to(cb[0], cb[1]), p2 = to(cb[2], cb[3]), p3 = to(cb[4], cb[5]);
+          d += `${N(p1[0])} ${N(p1[1])} ${N(p2[0])} ${N(p2[1])} ${N(p3[0])} ${N(p3[1])} c `;
+        }
+        px = x; py = y;
+      } else if (s.c === 'Z') d += 'h ';
+    }
+    if (!d) return;
+    const paint = st.fill && st.stroke ? 'B' : st.fill ? 'f' : 'S';
+    parts.push(setState(st, M) + d + paint);
+  };
+
+  const rectSegs = (x, y, w, h, rx) => {
+    w = Math.max(0, w); h = Math.max(0, h);
+    if (!rx) return [{ c: 'M', p: [x, y] }, { c: 'L', p: [x + w, y] }, { c: 'L', p: [x + w, y + h] }, { c: 'L', p: [x, y + h] }, { c: 'Z' }];
+    const r = Math.min(rx, w / 2, h / 2), kk = 0.5522847498;
+    return [
+      { c: 'M', p: [x + r, y] }, { c: 'L', p: [x + w - r, y] },
+      { c: 'C', p: [x + w - r + r * kk, y, x + w, y + r - r * kk, x + w, y + r] },
+      { c: 'L', p: [x + w, y + h - r] },
+      { c: 'C', p: [x + w, y + h - r + r * kk, x + w - r + r * kk, y + h, x + w - r, y + h] },
+      { c: 'L', p: [x + r, y + h] },
+      { c: 'C', p: [x + r - r * kk, y + h, x, y + h - r + r * kk, x, y + h - r] },
+      { c: 'L', p: [x, y + r] },
+      { c: 'C', p: [x, y + r - r * kk, x + r - r * kk, y, x + r, y] },
+      { c: 'Z' },
+    ];
+  };
+  const ellipseSegs = (cx, cy, rx, ry) => {
+    const kk = 0.5522847498;
+    return [
+      { c: 'M', p: [cx + rx, cy] },
+      { c: 'C', p: [cx + rx, cy + ry * kk, cx + rx * kk, cy + ry, cx, cy + ry] },
+      { c: 'C', p: [cx - rx * kk, cy + ry, cx - rx, cy + ry * kk, cx - rx, cy] },
+      { c: 'C', p: [cx - rx, cy - ry * kk, cx - rx * kk, cy - ry, cx, cy - ry] },
+      { c: 'C', p: [cx + rx * kk, cy - ry, cx + rx, cy - ry * kk, cx + rx, cy] },
+      { c: 'Z' },
+    ];
+  };
+
+  const drawText = (el, M) => {
+    const txt = el.textContent || '';
+    if (!txt.trim()) return;
+    const size = parseFloat(el.getAttribute('font-size')) || 10;
+    let x = parseFloat(el.getAttribute('x')) || 0;
+    const y = parseFloat(el.getAttribute('y')) || 0;
+    const anchor = el.getAttribute('text-anchor') || 'start';
+    const wEst = txt.length * size * 0.6;
+    if (anchor === 'middle') x -= wEst / 2;
+    else if (anchor === 'end') x -= wEst;
+    const G = mm(F, M);
+    const pos = AP(G, x, y);
+    const Tm = [G[0], G[1], -G[2], -G[3], pos[0], pos[1]];
+    const fill = hex(el.getAttribute('fill')) || [0, 0, 0];
+    const weight = parseInt(el.getAttribute('font-weight') || '400', 10);
+    const font = weight >= 700 ? '/F2' : '/F1';
+    const str = txt.replace(/[()\\]/g, (c) => '\\' + c)
+      .replace(/[^\x20-\x7E]/g, '?');
+    parts.push(`${rgb(fill, 'rg')}BT ${font} ${N(size)} Tf ${N(Tm[0])} ${N(Tm[1])} ${N(Tm[2])} ${N(Tm[3])} ${N(Tm[4])} ${N(Tm[5])} Tm (${str}) Tj ET`);
+  };
+
+  const walk = (node, M, opac) => {
+    for (const el of [...node.children]) {
+      const tag = el.tagName;
+      const gop = parseFloat(el.getAttribute('opacity'));
+      const op2 = isNaN(gop) ? opac : opac * gop;
+      if (tag === 'g') {
+        if (op2 !== 1) parts.push(`${N(op2)} ca ${N(op2)} CA`);
+        walk(el, mm(M, parseT(el.getAttribute('transform') || '')), op2);
+        if (op2 !== 1) parts.push('1 ca 1 CA');
+        continue;
+      }
+      if (tag === 'image') continue;           /* V1: images not embedded */
+      const T = mm(F, M);
+      const st = styleOf(el);
+      if (tag === 'rect') {
+        emitPath(rectSegs(parseFloat(el.getAttribute('x')) || 0, parseFloat(el.getAttribute('y')) || 0,
+          parseFloat(el.getAttribute('width')) || 0, parseFloat(el.getAttribute('height')) || 0,
+          parseFloat(el.getAttribute('rx')) || 0), T, st, M);
+      } else if (tag === 'line') {
+        emitPath([{ c: 'M', p: [parseFloat(el.getAttribute('x1')) || 0, parseFloat(el.getAttribute('y1')) || 0] },
+          { c: 'L', p: [parseFloat(el.getAttribute('x2')) || 0, parseFloat(el.getAttribute('y2')) || 0] }], T, st, M);
+      } else if (tag === 'ellipse') {
+        emitPath(ellipseSegs(parseFloat(el.getAttribute('cx')) || 0, parseFloat(el.getAttribute('cy')) || 0,
+          parseFloat(el.getAttribute('rx')) || 0, parseFloat(el.getAttribute('ry')) || 0), T, st, M);
+      } else if (tag === 'path') {
+        emitPath(parseD(el.getAttribute('d') || ''), T, st, M);
+      } else if (tag === 'text') {
+        drawText(el, M);
+      }
+    }
+  };
+  walk(svg, [1, 0, 0, 1, 0, 0], 1);
+
+  /* ---- assemble PDF (xref pattern from buildPDFBytes — r24-tested) ---- */
+  const enc = (str) => {
+    const u = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 0xff;
+    return u;
+  };
+  const content = parts.join('\n') + '\n';
+  const partsB = []; const offs = []; let pos = 0;
+  const put = (u) => { partsB.push(u); pos += u.length; };
+  const putStr = (str) => put(enc(str));
+  putStr('%PDF-1.4\n');
+  offs[1] = pos;
+  putStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offs[2] = pos;
+  putStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  offs[3] = pos;
+  putStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(pw)} ${f(ph)}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>\nendobj\n`);
+  offs[4] = pos;
+  putStr(`4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+  offs[5] = pos;
+  putStr('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n');
+  offs[6] = pos;
+  putStr('6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n');
+  const xrefPos = pos;
+  let xref = 'xref\n0 7\n0000000000 65535 f \n';
+  for (let n = 1; n <= 6; n++) xref += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  putStr(xref);
+  putStr(`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+  const out = new Uint8Array(pos);
+  let o = 0;
+  for (const part of partsB) { out.set(part, o); o += part.length; }
+  return out;
+}
+
 function buildPDFBytes(jpegB64, iw, ih, pw, ph) {
   const bin = atob(jpegB64);
   const jpg = new Uint8Array(bin.length);
@@ -2181,29 +2892,11 @@ function buildPDFBytes(jpegB64, iw, ih, pw, ph) {
   return out;
 }
 function exportPDF() {
-  const { w, h, bg } = state.page;
-  const scale = clamp(1600 / w, 2, 6);
-  const svgStr = buildExportSVG();
-  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
-    const c = document.createElement('canvas');
-    c.width = Math.round(w * scale);
-    c.height = Math.round(h * scale);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = bg || '#ffffff';   /* JPEG has no alpha — white base */
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url);
-    const dataUrl = c.toDataURL('image/jpeg', 0.92);
-    const bytes = buildPDFBytes(dataUrl.slice(dataUrl.indexOf(',') + 1),
-      c.width, c.height, w * 0.75, h * 0.75);
-    download(new Blob([bytes], { type: 'application/pdf' }), `layoutbuddy-${stamp()}.pdf`);
-    toast('PDF downloaded ✓');
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); toast('PDF export failed'); };
-  img.src = url;
+  const { w, h } = state.page;
+  /* vector PDF — text selectable, lines crisp (V1: imported images skipped) */
+  const bytes = buildVectorPDF(buildExportSVG(), w * 0.75, h * 0.75);
+  download(new Blob([bytes], { type: 'application/pdf' }), `layoutbuddy-${stamp()}.pdf`);
+  toast('PDF downloaded ✓ (vector)');
 }
 
 /* ---------- image / logo import (local file only — zero network) ---------- */
@@ -2249,21 +2942,16 @@ function initImageImport() {
 }
 initImageImport();
 function saveJSON() {
-  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, alignTo: state.alignTo, elevTheme: state.elevTheme || {}, page: state.page, objects: state.objects };
+  const data = { app: 'layoutbuddy', version: 1, unit: state.unit, alignTo: state.alignTo, elevTheme: state.elevTheme || {}, page: state.page, objects: state.objects, pageName: state.pageName, pageOrder: state.pageOrder, pages: state.pages };
   download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `layoutbuddy-${stamp()}.json`);
   toast('Project saved ✓');
 }
 function openJSON() { fileInput.click(); }
-fileInput.addEventListener('change', () => {
-  const file = fileInput.files && fileInput.files[0];
-  fileInput.value = '';
-  if (!file) return;
-  const rd = new FileReader();
-  rd.onload = () => {
-    try {
-      const d = JSON.parse(rd.result);
-      if (!d || !Array.isArray(d.objects) || !d.page) throw new Error('bad');
-      const before = snap();
+/* shared project apply — file open (r24) + autosave restore (r31) */
+function applyProject(d) {
+  if (!d || !Array.isArray(d.objects) || !d.page) throw new Error('bad');
+  const before = snap();
+
       state.page = {
         w: clamp(+d.page.w || 480, 40, 2400),
         h: clamp(+d.page.h || 320, 40, 2400),
@@ -2289,7 +2977,7 @@ fileInput.addEventListener('change', () => {
             d: o.d || '', _lx: +o._lx || 0, _ly: +o._ly || 0,
             _ow: +o._ow || 0, _oh: +o._oh || 0,
             src: o.src || '', op: o.op != null ? +o.op : 1,
-            flipX: !!o.flipX, flipY: !!o.flipY, gid: o.gid || '',
+            flipX: !!o.flipX, flipY: !!o.flipY, gid: o.gid || '', locked: !!o.locked,
           };
         })
         .filter((o) => o.type !== 'asset' || ASSET_MAP[o.assetId]);
@@ -2297,12 +2985,24 @@ fileInput.addEventListener('change', () => {
       state.unit = UNITS[d.unit] ? d.unit : 'm';
       state.alignTo = d.alignTo === 'page' ? 'page' : 'sel';
       state.elevTheme = (d.elevTheme && typeof d.elevTheme === 'object') ? d.elevTheme : {};
+      state.pageName = typeof d.pageName === 'string' && d.pageName ? d.pageName : 'Page 1';
+      state.pageOrder = Array.isArray(d.pageOrder) && d.pageOrder.length ? d.pageOrder : [state.pageName];
+      state.pages = Array.isArray(d.pages) ? d.pages : [];
       const us = $('#unitSel');
       if (us) us.value = state.unit;
       bumpUid();
       pushUndo(before);
       fitView();
       renderAll();
+}
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files && fileInput.files[0];
+  fileInput.value = '';
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      applyProject(JSON.parse(rd.result));
       toast('Project opened ✓');
     } catch (err) {
       toast('Sorry — that file is not a LayoutBuddy project');
@@ -2349,6 +3049,32 @@ function runCmd(cmd) {
     case 'snap': state.snap = !state.snap; renderAll(); toast(state.snap ? 'Snap ON' : 'Snap OFF'); break;
     case 'help': $('#helpModal').hidden = false; break;
     case 'closehelp': $('#helpModal').hidden = true; break;
+    case 'areareport': openAreaReport(); break;
+    case 'frontextras': addFrontExtras(); break;
+    case 'reportpng': exportReportPNG(); break;
+    case 'reportpdf': exportReportPDF(); break;
+  case 'cost': openCost(); break;
+  case 'closecost': $('#costModal').hidden = true; break;
+  case 'costcsv': exportCostCSV(); break;
+    case 'shortcuts': $('#shortcutsModal').hidden = false; break;
+    case 'closeshortcuts': $('#shortcutsModal').hidden = true; break;
+    case 'addfloor': addFloor(); break;
+    case 'hist': openHist(); break;
+    case 'closehist': $('#histModal').hidden = true; break;
+    case 'closearea': $('#areaModal').hidden = true; break;
+    case 'restore': {
+      try {
+        const d = JSON.parse(localStorage.getItem(AS_KEY) || 'null');
+        applyProject(d);
+        $('#restoreBar').hidden = true;
+        toast('Session restored ✓ — Ctrl+Z se undo');
+      } catch (e) {
+        $('#restoreBar').hidden = true;
+        toast('Autosave data expire ho gaya');
+      }
+      break;
+    }
+    case 'dismissbar': $('#restoreBar').hidden = true; break;
     case 'dup': duplicateSel(); break;
     case 'del': deleteSel(); break;
     case 'ungroup': explodeSel(); break;
@@ -2491,6 +3217,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!$('#ctxMenu').hidden) { hideCtxMenu(); return; }
     if (!$('#helpModal').hidden) { $('#helpModal').hidden = true; return; }
+    if (!$('#areaModal').hidden) { $('#areaModal').hidden = true; return; }
+    if (!$('#shortcutsModal').hidden) { $('#shortcutsModal').hidden = true; return; }
+    if (!$('#histModal').hidden) { $('#histModal').hidden = true; return; }
+    if (!$('#costModal').hidden) { $('#costModal').hidden = true; return; }
     if (editing) { cancelInline(); return; }
     if (state.gesture) {
       const g = state.gesture;
@@ -2525,7 +3255,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); return; }
-  if (e.key === '?') { runCmd('help'); return; }
+  if (e.key === '?') { runCmd('shortcuts'); return; }
 
   if (e.key === 'v' || e.key === 'V') return setTool('select');
   if (e.key === 'r' || e.key === 'R') return setTool('rect');
@@ -2651,8 +3381,54 @@ function init() {
   $('#hintClose').addEventListener('click', () => hint.classList.add('gone'));
   $('#helpFromHint').addEventListener('click', () => runCmd('help'));
   $('#helpModal').addEventListener('click', (e) => { if (e.target.id === 'helpModal') runCmd('closehelp'); });
+  $('#areaModal').addEventListener('click', (e) => { if (e.target.id === 'areaModal') runCmd('closearea'); });
+  $('#shortcutsModal').addEventListener('click', (e) => { if (e.target.id === 'shortcutsModal') runCmd('closeshortcuts'); });
+  $('#histBody').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hist]');
+    if (!b) return;
+    try {
+      let hist = JSON.parse(localStorage.getItem(AS_HIST) || '[]');
+      const entry = hist[+b.dataset.hist];
+      if (!entry) throw new Error('gone');
+      applyProject(JSON.parse(entry.data));
+      $('#histModal').hidden = true;
+      toast('Version restore ✓ — Ctrl+Z se wapas');
+    } catch (err) { toast('Version expire ho gaya'); }
+  });
+  $('#costModal').addEventListener('click', (e) => { if (e.target.id === 'costModal') runCmd('closecost'); });
+/* multi-page tabs (r37) */
+(() => {
+  const bar = document.getElementById('pageTabs');
+  if (!bar) return;
+  bar.addEventListener('click', (e) => {
+    const x = e.target.closest('[data-pdel]');
+    if (x) { deletePage(x.dataset.pdel); return; }
+    if (e.target.closest('[data-padd]')) { addPage(); return; }
+    const t = e.target.closest('[data-page]');
+    if (t) switchPage(t.dataset.page);
+  });
+  bar.addEventListener('dblclick', (e) => {
+    const t = e.target.closest('[data-page]');
+    if (!t) return;
+    const nn = window.prompt('Page ka naam / Rename page:', t.dataset.page);
+    if (nn != null) renamePage(t.dataset.page, nn);
+  });
+})();
+renderPageTabs();
+/* cost inputs re-render live (r36) */
+['costWh', 'costPaint', 'costFloor'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', renderCost); });
+$('#histModal').addEventListener('click', (e) => { if (e.target.id === 'histModal') runCmd('closehist'); });
+
+  /* template buttons pe Hindi tooltip */
+  document.querySelectorAll('[data-tpl]').forEach((b) => {
+    const t = TEMPLATES.find((x) => x.id === b.dataset.tpl);
+    if (t && t.hi) b.title = t.name + ' · ' + t.hi;
+  });
 
   loadTemplate('retail');
   requestAnimationFrame(() => { fitView(); renderAll(); });
+  /* arm autosave AFTER boot load — default template kabhi purana session na mitaye */
+  asArmed = true;
+  autosaveOffer();
 }
 init();
