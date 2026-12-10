@@ -17,21 +17,22 @@ Design clean, beautiful 2D layouts straight in your browser: floor plans, retail
 | | |
 |---|---|
 | 🖱️ **Minimal tools** | Select, Box, Circle, Wall, Text, Hand — 6 buttons, zero confusion. |
-| 📦 **115+ ready-made items** | Racks, gondolas, shelves, counters, checkout + backwall, islands, mannequins, storefronts, glazing, fascia, cladding, shutters, signboards, banners, standees, lightboxes, wall art, plants, fitting rooms, desks, chairs, sofas, dining tables… |
+| 📦 **200 ready-made items** | Racks, gondolas, shelves, counters, checkout + backwall, islands, mannequins, storefronts, glazing, fascia, cladding, shutters, signboards, banners, standees, lightboxes, wall art, plants, fitting rooms, desks, chairs, sofas, dining tables… |
 | 📣 **Advertising & branding** | Billboards, glow signs, LED boards, flex frames, roll-up standees, acrylic letters, wall murals, tent cards, shelf talkers, backdrops, flag banners, brand marks… |
 | 📐 **Fabrication & planning** | Auto-measure dimension lines (live m labels), cut lines, bend lines, drill holes, section & level marks (±0.00), **I-beams, pipe sections, brackets, weld symbols, north arrow, scale bar, title block, revision cloud, sockets & switch boards**, angles, C-channels, box sections, perforated sheets, LED routes, cables… |
 | 📦 **Packaging & dielines** | Tuck-end carton dielines with fold/glue guides, mailer boxes, gift & pizza boxes, sleeves, pouches, sachets, paper bags, bottles, cans, cups, jars, tubes, mugs, meal boxes, labels, sticker sheets, books, tees… |
 | 🎬 **Mockup & Store Tour** | Design-window (Affinity-style), approved-artwork stamp, print & material roll, installed storefront, **sign board, ACP cladding, standee, arch gate, engraved nameplate** mockups — plus a ready **Store Tour: Design → Execution** pitch-board template (every mockup layer exploded into separate editable objects) and a standalone [`store-tour-deck.html`](store-tour-deck.html) presentation. |
-| 🗂 **Layers panel (minimal)** | Sirf **naam + 👁** — baki controls (▲▼ order, 🗑 delete) row ko **hover/select** karne pe. Double-click = rename. Canvas aur export dono me hidden chhup jata hai. |
+| 🗂 **Layers panel (minimal)** | **Naam + 👁 + 🔒 lock** (locked object select/move se safe) — baki controls (▲▼ order, 🗑 delete) row ko **hover/select** karne pe. Double-click = rename. Canvas aur export dono me hidden chhup jata hai. |
 | 🚀 **53 templates** | Retail (12×8), Clothing (10×7), Facade, Restaurant (10×7), Office (10×7), Pharmacy (8×6), Grocery (10×7), Salon (8×6), Electronics (8×6), Jewellery (8×6), Dieline, Label sheet, Gift set, Food pack, Product line, **Recce / Site Survey**, **Steel Fabrication Drawing**, **Electrical Layout**, **Furniture Cut List**, **Sliding Gate Drawing**, **Flex Hoarding Mockup**, **Store Tour (Design→Execution)**, **Hospital — Ground / First / Second Floor (24×16 m each: OPD, wards, ICU, OT…)** + **Hospital Front Elevation (3 floors, ACP facade + sign board)**, **Hotel / School / Bank — Ground + First Floor (24×16 m each: rooms & lobby / classes & labs / vault & counters)**, **Hotel · School · Bank Front Elevations (ACP + sign boards)**, **branded shop fronts (Restaurant, Salon, Retail, Grocery)**, **Brand Mobile Store — Floor Plan (12×8: demo tables, brand wall, billing + service)** + **Mobile Store Front Elevation** + **Front + Side Elevation (🎨 one-click colour theme)**, Blank. |
 | ✍️ **Edit text inline** | Double-click any text or sign label and type. Hindi, English — anything. **Khali karke Enter = text hatao** (default label gayab). |
 | ✂️ **Ungroup / Explode** | Sign board, storefront, mockup — kisi bhi item ko **Ctrl+Shift+G** (ya props me ✂️ Ungroup) se todo: har rect/line/text/path **alag layer** ban jata hai — text badlo, part delete karo, resize karo. Fixed-text item par double-click = seedha ungroup hint. |
 | 📐 **Real-world units** | Pick **m · ft · in · mm** from the top bar (default **in** — inch grid world) — every position, size, badge, dimension line and label switches instantly. Adaptive professional grid (**1 in / 1 ft** tiers + centre cross) with **snap = 1 in on every page** (drag · resize · shapes sab 1-in grid par) keeps layouts clean. Quick page presets: Shop / Store / Room / Front + **Flex 6×3 ft · Board 8×4 ft**. |
 | ↔️ **Align & arrange** | Smart guides — drag near another object and a pink line snaps it into perfect alignment. Left/centre/right/top/middle/bottom align with **▣ Group / ⬜ Page** target (1 object → page) + **Ctrl+Alt+L/H/R/T/B/M** shortcuts, equal gaps (3+), layer order, centre-on-page. |
 | 🔍 **Bottom zoom bar** | Floating pill at the bottom: `− 100% + · ⛶ Fit · 100%` with live cursor coordinates — canvas up top stays clear. |
-| 🖥️ **Full-width canvas** | ◧ ◨ buttons (top bar) hide the side panels for maximum working space. |
+| 🖥️ **Full-width canvas** | ◧ ◨ (top bar) ya panel ke **« »** buttons = panel **edge icon** (📚 / 🎛️) me minimize — click icon = wapas. Canvas full-width. |
 | ↩️ **Undo anything** | Full undo/redo history. Kids can't break it. |
-| 📤 **Export** | **PNG** (crisp image) · **JPG** (white-bg, chat/WhatsApp ke liye) · **PDF** (print / share ready) · **SVG** (vector, opens in Illustrator/Inkscape) · **JSON** project save/load — sab options toolbar me. |
+| 📤 **Export** | **PNG** (crisp image) · **JPG** (white-bg, chat/WhatsApp ke liye) · **PDF** (**vector** — crisp lines + selectable text, hand-assembled bytes) · **SVG** (vector, opens in Illustrator/Inkscape) · **JSON** project save/load — sab options toolbar me. |
+| 📑 **Multi-page + 💰 BOQ + 📜 History + 🌗 Auto dark** | **Pages section** (left panel): naya page · switch · rename · delete — har page apna layout. **💰 Cost Estimate**: wall/flooring ₹ rates editable → paint + floor grand total + **CSV download**. **📜 Version History**: last5 autosaves, one-click restore. **🌗 Theme**: raat19:00–07:00 auto-dark (Auto/Light/Dark toggle) + full dark mode. **🔒 Layer lock** + **53 templates par Hindi tooltips**. |
 | 🖼 **Image / logo import** | Apne device se PNG/JPG — logo, photo, brand mark — seedha canvas pe (offline, koi upload nahi). Resize/rotate/opacity/drag sab normal object jaisa. |
 | 🔗 **Group · Flip · Opacity** | 2+ objects → **🔗 Group** (ek click = poora group select/move) · **⇄ ⇅ Flip** mirror · **Opacity %** transparency. **Ungroup** wapas alag. |
 | ⇤⇥ **Distribute · dash styles** | 3+ select → equal gaps (horizontal/vertical) · rect/line pe **Solid / Dashed / Dotted** stroke — borders ab controllable. |
@@ -52,7 +53,7 @@ Duniya ka har 2D kaam — **fabrication, signage, interior, electrical, carpentr
 | Internet | Install + activate | 99-din check | Hamesha | Offline after activate | **100% offline, ek zip** |
 | Measurement | Manual | Manual | ❌ nahi | Manual | **📏 Tape: tap = W×H dimension line** |
 | Fabrication symbols | ✅ | ✅ | ❌ | ✅ | **✅ cut · bend · weld · section · title block · scale bar** |
-| Ready templates | ✅ | ✅ | ✅ (mostly social) | ❌ | **40 — shop, recce, fab dwg, gate, electrical, cut list, 3-floor hospital, hotel/school/bank floors + fronts…** |
+| Ready templates | ✅ | ✅ | ✅ (mostly social) | ❌ | **53 — shop, recce, fab dwg, gate, electrical, cut list, 3-floor hospital, hotel/school/bank floors + fronts…** |
 | Zero dependency | ❌ | ❌ | ❌ | ❌ | **✅ no build, no server, no account** |
 
 **Analysis se seekhe aur implement kiye:**
@@ -184,16 +185,16 @@ layoutbuddy/
 └── README.md
 ```
 
-**Tech:** plain HTML + CSS + vanilla JavaScript. Zero dependencies, zero build tools, ~4 000 lines total. Easy to read, easy to hack.
+**Tech:** plain HTML + CSS + vanilla JavaScript. Zero dependencies, zero build tools, ~10 000 lines total. Easy to read, easy to hack.
 
 ---
 
 ## 🗺️ Roadmap / आगे की योजना
 
-- [ ] Multi-page projects
-- [ ] Group / ungroup objects
-- [ ] Dimension lines with arrows
-- [ ] More item packs (grocery, pharmacy, restaurant, showroom…)
+- [x] Multi-page projects
+- [x] Group / ungroup objects
+- [x] Dimension lines with arrows
+- [x] More item packs (grocery, pharmacy, restaurant, showroom… —200 items now)
 - [ ] Import SVG assets
 - [ ] Collaborative editing
 - [x] Mobile-optimised touch gestures (pinch zoom, overlay drawers)

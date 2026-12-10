@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>LayoutBuddy — Simple 2D Layout Designer</title>
 <meta name="description" content="Free, open-source 2D layout designer for shops, floor plans, facades, signage, fabrication drawings, electrical plans, mockups and more. So simple, kids can use it.">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#f2f2f7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LayoutBuddy">
@@ -77,6 +77,7 @@
     <button class="ibtn toggle active" id="btnRight" data-cmd="tright" title="Hide/show properties panel — more canvas / प्रॉपर्टीज़ पैनल">◨</button>
     <button class="ibtn toggle active" id="btnGrid" data-cmd="grid" title="Toggle grid (Ctrl+G)">▦</button>
     <button class="ibtn toggle active" id="btnSnap" data-cmd="snap" title="Toggle snap + smart guides">🧲</button>
+    <button class="ibtn" data-cmd="theme" title="Theme: Auto / Light / Dark">🌗</button>
     <button class="ibtn" data-cmd="shortcuts" title="Keyboard shortcuts (?)">⌨</button>
     <button class="ibtn help" data-cmd="help" title="Help (?)">?</button>
   </div>
@@ -87,9 +88,10 @@
 
   <!-- ---------- LEFT: item library ---------- -->
   <aside id="left">
-    <div class="tpl-block">
-      <div class="side-title">🚀 Templates</div>
-      <div class="tpl-list">
+    <div class="p-grip g-left"><button class="p-min" data-cmd="tleft" title="Left panel ko icon me minimize / collapse">«</button></div>
+    <div class="tpl-block collapsed" id="tplBlock">
+      <button class="side-title tpl-toggle" id="tplToggle" aria-expanded="false" title="Templates expand/collapse — tap karo">🚀 Templates <span class="tpl-chev">▶</span></button>
+      <div class="tpl-list" hidden>
         <div class="tpl-sep">📐 Plans &amp; Layouts</div>
         <button class="tpl" data-tpl="retail">🛍️ Retail shop</button>
         <button class="tpl" data-tpl="clothing">👗 Clothing store</button>
@@ -149,12 +151,15 @@
       
 </div>
     </div>
+    <div class="pages-block" id="pagesBlock">
+      <div class="side-title">📑 Pages <button class="pg-add" data-padd title="Naya page / New page">+</button></div>
+      <div class="pg-list" id="pgList"></div>
+    </div>
     <input id="search" type="search" placeholder="🔍 Search items…" autocomplete="off">
     <div id="library"></div>
   </aside>
 
   <!-- ---------- CENTER: canvas ---------- -->
-  <div id="pageTabs" class="page-tabs" title="Pages — click switch, dblclick rename"></div>
   <section id="stage">
     <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
       <g id="world">
@@ -218,6 +223,7 @@
 
   <!-- ---------- RIGHT: properties ---------- -->
   <aside id="right">
+    <div class="p-grip g-right"><button class="p-min" data-cmd="tright" title="Right panel ko icon me minimize / collapse">»</button></div>
     <div id="props"></div>
     <div class="p-head" id="layersHead">Layers / लेयर्स <span id="layerCount">0</span></div>
     <div id="layerList"></div>
@@ -307,6 +313,8 @@
   </div>
 </div>
 
+<button id="edgeLeft" class="edge-icon edge-left" data-cmd="tleft" title="📚 Left panel kholo / Open library">📚</button>
+<button id="edgeRight" class="edge-icon edge-right" data-cmd="tright" title="🎛️ Right panel kholo / Open properties">🎛️</button>
 <div id="restoreBar" hidden>
   💾 <b>Previous session mila</b> — <span id="restoreCount">0</span> objects · <span class="rb-sub">tab band hua tha ya crash?</span>
   <button class="btn rb-go" data-cmd="restore">Restore</button>

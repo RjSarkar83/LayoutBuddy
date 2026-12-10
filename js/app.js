@@ -2408,6 +2408,49 @@ function loadTemplate(kind) {
 /* ============================================================
    Export / import
    ============================================================ */
+/* ---------- theme: Auto (raat 19–7 OR system dark) / Light / Dark (r39) ---------- */
+const THEME_KEY = 'layoutbuddy_theme_v1';
+function themeMode() {
+  try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; }
+}
+function isNightNow() {
+  const h = new Date().getHours();
+  return h >= 19 || h < 7;               /* night window:7PM →7AM local */
+}
+function systemDark() {
+  try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
+}
+function applyTheme() {
+  const mode = themeMode();
+  const dark = mode === 'dark' || (mode !== 'light' && (isNightNow() || systemDark()));
+  document.documentElement.classList.toggle('theme-dark', dark);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#000000' : '#f2f2f7');
+  const btn = document.querySelector('[data-cmd="theme"]');
+  if (btn) {
+    btn.textContent = mode === 'auto' ? '🌗' : mode === 'dark' ? '🌙' : '☀️';
+    btn.title = 'Theme: ' + mode.toUpperCase() + ' — click = Auto → Light → Dark';
+  }
+}
+function cycleTheme() {
+  const m = themeMode();
+  const next = m === 'auto' ? 'light' : m === 'light' ? 'dark' : 'auto';
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* private mode */ }
+  applyTheme();
+  if (next === 'auto') toast('Theme: Auto — raat19:00–07:00 dark 🌗');
+  else if (next === 'dark') toast('Theme: Dark 🌙');
+  else toast('Theme: Light ☀️');
+}
+/* keep it live: re-check every minute (clock crossing) + system appearance change */
+setInterval(applyTheme, 60000);
+try {
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+    else if (mq.addListener) mq.addListener(applyTheme);
+  }
+} catch (e) { /* older browsers */ }
+
 /* ---------- multi-page (r37): swap design — current page lives in state.page/objects ---------- */
 function saveCurrentPage() {
   const i = state.pages.findIndex((p) => p.name === state.pageName);
@@ -2479,15 +2522,25 @@ function deletePage(name) {
   toast('Page deleted ✓');
 }
 function renderPageTabs() {
-  const bar = document.getElementById('pageTabs');
+  const bar = document.getElementById('pgList');
   if (!bar) return;
-  const tabs = state.pageOrder.map((name) => {
+  bar.innerHTML = state.pageOrder.map((name) => {
     const cur = name === state.pageName;
     const x = state.pageOrder.length > 1
-      ? `<button class="ptab-x" data-pdel="${esc(name)}" title="Delete page">×</button>` : '';
-    return `<span class="ptab${cur ? ' active' : ''}" data-page="${esc(name)}" title="Click = switch · dblclick = rename">${esc(name)}${x}</span>`;
+      ? `<button class="pg-x" data-pdel="${esc(name)}" title="Delete page">×</button>` : '';
+    return `<div class="pg-row${cur ? ' active' : ''}" data-page="${esc(name)}" title="Click = switch · dblclick = rename">${esc(name)}${x}</div>`;
   }).join('');
-  bar.innerHTML = tabs + '<button class="ptab-add" data-padd title="Naya page / New page">+</button>';
+}
+/* templates section: minimize to icon row (r40) — default collapsed, persisted */
+function setTplOpen(open) {
+  const list = document.querySelector('.tpl-list');
+  const blk = document.getElementById('tplBlock');
+  const tgl = document.getElementById('tplToggle');
+  if (!list || !blk) return;
+  list.hidden = !open;
+  blk.classList.toggle('collapsed', !open);
+  if (tgl) tgl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  try { localStorage.setItem('layoutbuddy_tpl_open', open ? '1' : '0'); } catch (e) { /* private mode */ }
 }
 
 function buildExportSVG() {
@@ -3056,6 +3109,7 @@ function runCmd(cmd) {
   case 'cost': openCost(); break;
   case 'closecost': $('#costModal').hidden = true; break;
   case 'costcsv': exportCostCSV(); break;
+  case 'theme': cycleTheme(); break;
     case 'shortcuts': $('#shortcutsModal').hidden = false; break;
     case 'closeshortcuts': $('#shortcutsModal').hidden = true; break;
     case 'addfloor': addFloor(); break;
@@ -3396,9 +3450,9 @@ function init() {
     } catch (err) { toast('Version expire ho gaya'); }
   });
   $('#costModal').addEventListener('click', (e) => { if (e.target.id === 'costModal') runCmd('closecost'); });
-/* multi-page tabs (r37) */
+/* multi-page: pages section in left panel (r40) */
 (() => {
-  const bar = document.getElementById('pageTabs');
+  const bar = document.getElementById('pagesBlock');
   if (!bar) return;
   bar.addEventListener('click', (e) => {
     const x = e.target.closest('[data-pdel]');
@@ -3414,7 +3468,19 @@ function init() {
     if (nn != null) renamePage(t.dataset.page, nn);
   });
 })();
+/* templates collapse toggle (r40) */
+(() => {
+  const tgl = document.getElementById('tplToggle');
+  if (tgl) tgl.addEventListener('click', () => {
+    const list = document.querySelector('.tpl-list');
+    setTplOpen(!!(list && list.hidden));
+  });
+  let open = false;
+  try { open = localStorage.getItem('layoutbuddy_tpl_open') === '1'; } catch (err) { open = false; }
+  setTplOpen(open);          /* default = minimized (icon row) */
+})();
 renderPageTabs();
+applyTheme();
 /* cost inputs re-render live (r36) */
 ['costWh', 'costPaint', 'costFloor'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', renderCost); });
 $('#histModal').addEventListener('click', (e) => { if (e.target.id === 'histModal') runCmd('closehist'); });
